@@ -13,7 +13,9 @@ et ce projet adhère au [Versionnement sémantique](https://semver.org/lang/fr/)
 
 ## [Unreleased]
 
-_(Aucune modification en attente.)_
+### Ajouté
+
+- Une proposition de charte graphique et un audit de l’interface sont disponibles pour guider les prochaines améliorations visuelles, sans changer l’apparence actuelle de l’application.
 
 ---
 
