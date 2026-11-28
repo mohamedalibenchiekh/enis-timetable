@@ -17,6 +17,10 @@ et ce projet adhère au [Versionnement sémantique](https://semver.org/lang/fr/)
 
 - Une proposition de charte graphique et un audit de l’interface sont disponibles pour guider les prochaines améliorations visuelles, sans changer l’apparence actuelle de l’application.
 
+### Corrigé
+
+- Les exemples de code et les recommandations des compétences UI/UX intégrées ont été corrigés ; une vérification automatique contrôle désormais la cohérence de ces données.
+
 ---
 
 ## [1.2.0] - 2026-11-28

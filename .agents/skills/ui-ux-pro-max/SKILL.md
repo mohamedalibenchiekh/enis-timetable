@@ -42,7 +42,7 @@ Run these examples from the directory containing this SKILL.md. To keep your she
 python scripts/search.py "<query>" --domain <domain>
 ```
 
-If `python` is not found, try `python3`, then `py -3`. Requires Python 3.x, no external dependencies (see README for install instructions if Python is missing).
+If `python` is not found, try `python3`, then `py -3`. Requires Python 3.x with no external dependencies; if none is available, install Python 3 from <https://www.python.org/downloads/>.
 
 ## Workflow
 
@@ -189,7 +189,7 @@ Domain is auto-detected from the query if `--domain` is omitted — but auto-det
 python scripts/search.py "<keyword>" --stack <stack>
 ```
 
-**Available stacks:** `react`, `nextjs`, `vue`, `svelte`, `astro`, `nuxtjs`, `nuxt-ui`, `angular`, `laravel`, `swiftui`, `react-native`, `flutter`, `jetpack-compose`, `html-tailwind`, `shadcn`, `threejs`, `javafx`, `wpf`, `winui`, `avalonia`, `uno`, `uwp`. Use the stack detected in Step 1.
+**Available stacks:** `react`, `nextjs`, `vue`, `svelte`, `astro`, `nuxtjs`, `nuxt-ui`, `angular`, `laravel`, `swiftui`, `react-native`, `flutter`, `jetpack-compose`, `html-tailwind`, `shadcn`, `threejs`, `javafx`, `wpf`, `winui`, `avalonia`, `uno`, `uwp`, `pyside6-qss`. Use the stack detected in Step 1.
 
 ---
 

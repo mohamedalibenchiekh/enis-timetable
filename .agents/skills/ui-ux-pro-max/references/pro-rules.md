@@ -2,7 +2,7 @@
 
 Load this file before final delivery of native/mobile app UI (iOS/Android/React Native/Flutter), or when the user reports the UI "doesn't look professional" and the cause isn't obvious from the priority table in SKILL.md.
 
-**Scope notice:** everything below targets native/mobile app UI. For web/desktop interaction patterns, use `references/quick-reference.md` (stack-agnostic) instead — these tables assume touch targets, safe areas, and platform gesture conventions that don't apply 1:1 to desktop web.
+**Scope notice:** most tables below target native/mobile app UI (iOS/Android/React Native/Flutter) and assume touch targets, safe areas, and platform gesture conventions that don't apply 1:1 to desktop web. The Accessibility checklist also contains web/desktop-applicable items (`aria-hidden` or its native equivalent, keyboard focus visibility, and error-summary focus); apply those to web work too. For web/desktop interaction patterns generally, use `references/quick-reference.md` (stack-agnostic).
 
 These are frequently overlooked issues that make UI look unprofessional.
 
