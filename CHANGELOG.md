@@ -17,10 +17,19 @@ _(Aucune modification en attente.)_
 
 ---
 
-## [1.1.0] - 2026-11-26
- 
+## [1.1.0] - 2026-11-16
+
 ### Ajouté
 
+- **Import des fichiers CSV et PDF** : en plus des fichiers HTML générés par FET, vous pouvez importer un emploi du temps depuis un fichier CSV ou PDF.
+
+---
+
+## [1.2.0] - 2026-11-28
+
+### Ajouté
+
+- **Journal des nouveautés** : après une mise à jour, une fenêtre présente les changements apportés ; vous pouvez aussi les consulter à tout moment depuis le menu Aide ou la barre latérale.
 - **Visualisation des conflits dans les emplois du temps maîtres** : l'éditeur
   signale maintenant les chevauchements de salles ou d'enseignants sur un même
   créneau, et propose d'y remédier.
