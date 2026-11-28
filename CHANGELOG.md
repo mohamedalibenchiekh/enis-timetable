@@ -17,14 +17,6 @@ _(Aucune modification en attente.)_
 
 ---
 
-## [1.1.0] - 2026-11-16
-
-### Ajouté
-
-- **Import des fichiers CSV et PDF** : en plus des fichiers HTML générés par FET, vous pouvez importer un emploi du temps depuis un fichier CSV ou PDF.
-
----
-
 ## [1.2.0] - 2026-11-28
 
 ### Ajouté
@@ -56,13 +48,20 @@ _(Aucune modification en attente.)_
 
 ---
 
+## [1.1.0] - 2026-11-16
+
+### Ajouté
+
+- **Import des fichiers CSV et PDF** : en plus des fichiers HTML, l'application accepte l'export CSV global de FET (`timetable.csv`) et les exports PDF FET des vues salles, enseignants ou groupes.
+
+---
+
 ## [1.0.0] - 2026-11-09
 
 ### Ajouté
 
 - **Import des emplois du temps FET** : importez les fichiers HTML générés par
   FET (vues salles, enseignants et groupes) pour créer votre emploi du temps.
-- **Import CSV** : importez également les fichiers CSV exportés depuis FET.
 - **Aperçu jour par jour** : visualisez chaque journée de l'emploi du temps
   sous forme de grille avant de générer les documents.
 - **Export Word** : génération automatique des fichiers `.docx` journaliers
