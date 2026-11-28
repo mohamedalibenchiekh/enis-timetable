@@ -186,6 +186,15 @@ The web component suite also runs the desktop updater, upgrade-backup, PostgreSQ
 
 To add a fixture, use synthetic names and activities, keep the HTML under `apps/api/test/fixtures/`, and update the parser or integration assertions that consume it. Never add real FET exports. The rooms and teachers fixtures should continue to describe the same (day, slot, room, teacher, subject code) set.
 
+## Skills
+
+Project skills live in `.agents/skills/<name>/` and are read by OpenCode, Codex and Antigravity. Each folder has a `SOURCE.md` with its upstream URL, pinned commit and safety review; CI validates them with `node scripts/check-skills.mjs`.
+
+- **`ui-ux-pro-max`** — local, searchable design guidance for styles, colours, typography, UX rules and stack-specific UI work (MIT).
+- **`web-design-guidelines`** — bundled Web Interface Guidelines snapshot used for UI/accessibility audits. The upstream repository has no licence file; see its `SOURCE.md` before redistributing.
+
+Do not add a skill without a documented safety review. UI work must follow `docs/design/MASTER.md` once adopted.
+
 ## Visual checks
 
 The visual suite builds the six daily Word files and a synthetic long-name stress case through the same parser, `buildDayGrid`, and `buildDayDocx` path used by the app. It converts each DOCX to PDF with LibreOffice, rasterizes at 100 dpi with Poppler, and compares the seven PNGs with reviewed references in `apps/api/test/visual/baselines/`. It also checks that every document is one page, has at least 20 px of blank margin on the left and right, and contains the expected header and bloc-band colors. Only synthetic fixtures are used.
