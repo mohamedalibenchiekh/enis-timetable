@@ -50,6 +50,7 @@ Run all commands from repository root unless scoped with `-w`.
 - **Name formatting**: Formatting happens in `apps/api/src/export` only; name overrides are applied to grids via the pure `NameResolver`. Keep parser output and the `sessions` table independent of display corrections.
 - **Controllers**: Keep controllers lean (HTTP/IPC routing, validation pipes, multipart handling only); place business logic in services.
 - **Security**: Bind API and database servers strictly to `127.0.0.1` (including `docker-compose.yml` and `embedded-postgres`). Connecting to an externally managed remote database via `DATABASE_URL` is the only permitted exception and requires explicit user configuration.
+- **UI work**: UI work must follow `docs/design/MASTER.md` once adopted; skills live in `.agents/skills/<name>/` with a `SOURCE.md` recording provenance and safety review. Do not add skills without a safety review.
 
 ## Domain Rules & Gotchas
 

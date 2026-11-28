@@ -114,6 +114,8 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
+      - name: Validate agent skills
+        run: node scripts/check-skills.mjs
       - name: Install guide screenshot tools
         run: |
           sudo apt-get update
