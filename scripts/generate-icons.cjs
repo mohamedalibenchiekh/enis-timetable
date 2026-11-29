@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createCanvas, loadImage } = require('@napi-rs/canvas');
+const { encodePalettePng } = require('./lib/palette-png.cjs');
 
 const root = path.resolve(__dirname, '..');
 const source = path.join(root, 'branding', 'icon.svg');
@@ -16,13 +17,19 @@ function ensureDirectory(directory) {
 
 async function render(svg, size) {
   const image = await loadImage(Buffer.isBuffer(svg) ? svg : Buffer.from(svg));
+  const supersampled = createCanvas(size * 4, size * 4);
+  const oversampledContext = supersampled.getContext('2d');
+  const oversampledScale = Math.min(supersampled.width / image.width, supersampled.height / image.height);
+  const oversampledWidth = image.width * oversampledScale;
+  const oversampledHeight = image.height * oversampledScale;
+  oversampledContext.drawImage(image, (supersampled.width - oversampledWidth) / 2, (supersampled.height - oversampledHeight) / 2, oversampledWidth, oversampledHeight);
+
   const canvas = createCanvas(size, size);
   const context = canvas.getContext('2d');
-  const scale = Math.min(size / image.width, size / image.height);
-  const width = image.width * scale;
-  const height = image.height * scale;
-  context.drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
-  return canvas.encode('png');
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(supersampled, 0, 0, size, size);
+  return encodePalettePng(canvas);
 }
 
 function ico(pngs) {
@@ -181,9 +188,13 @@ async function main() {
 
   for (const name of ['installerSidebar', 'uninstallerSidebar']) {
     const image = await loadImage(sidebarSvg(name));
+    const supersampled = createCanvas(164 * 4, 314 * 4);
+    supersampled.getContext('2d').drawImage(image, 0, 0, supersampled.width, supersampled.height);
     const canvas = createCanvas(164, 314);
     const context = canvas.getContext('2d');
-    context.drawImage(image, 0, 0, 164, 314);
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(supersampled, 0, 0, 164, 314);
     const rendered = context.getImageData(0, 0, 164, 314).data;
     await fs.promises.writeFile(path.join(desktop, `${name}.bmp`), bmp24(rendered, 164, 314));
   }

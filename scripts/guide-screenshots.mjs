@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { encodePalettePng } from './lib/palette-png.cjs';
 import { publishScreenshots } from './guide-screenshot-assets.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -69,7 +70,14 @@ async function startDatabase() {
 
 async function capture(page, file, selector) {
   await page.addStyleTag({ content: `.tlist .small { visibility: hidden !important; } ${selector} { outline: 4px solid #ff2828 !important; outline-offset: 4px !important; }` });
-  await page.screenshot({ path: path.join(stagedOutputDir, file), fullPage: false, animations: 'disabled' });
+  const screenshot = await page.screenshot({ fullPage: false, animations: 'disabled' });
+  const image = await loadImage(screenshot);
+  const canvas = createCanvas(image.width, image.height);
+  const context = canvas.getContext('2d');
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(image, 0, 0);
+  await fs.promises.writeFile(path.join(stagedOutputDir, file), encodePalettePng(canvas));
   await page.evaluate(() => document.querySelectorAll('style').item(document.querySelectorAll('style').length - 1)?.remove());
 }
 
@@ -84,6 +92,8 @@ function runTool(command, args) {
 async function fitImage(image, width, height) {
   const canvas = createCanvas(width, height);
   const context = canvas.getContext('2d');
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
   context.fillStyle = '#fff';
   context.fillRect(0, 0, width, height);
   const scale = Math.min(width / image.width, height / image.height);
@@ -125,7 +135,7 @@ async function createBeforeAfter(fixtureFile, docxFile) {
   caption(context, 'Document Word généré par ENISo', 648, 12);
   context.drawImage(left, 12, 58);
   context.drawImage(right, 648, 58);
-  await fs.promises.writeFile(path.join(stagedOutputDir, 'apercu-html-vers-word.png'), await composed.encode('png'));
+  await fs.promises.writeFile(path.join(stagedOutputDir, 'apercu-html-vers-word.png'), encodePalettePng(composed));
 }
 
 async function main() {
