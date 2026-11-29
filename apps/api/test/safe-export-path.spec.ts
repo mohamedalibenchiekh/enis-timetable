@@ -15,9 +15,14 @@ describe('export folder path validation', () => {
   });
 
   it('rejects relative directories and parent segments', () => {
-    expect(() => assertSafeExportDirectory('relative-folder')).toThrow();
-    expect(() => assertSafeExportDirectory(path.join(os.tmpdir(), '..', 'escape'))).toThrow();
-    expect(() => assertSafeExportDirectory(`${os.tmpdir()}/..\\escape`)).toThrow();
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'enis-safe-export-'));
+    try {
+      expect(() => assertSafeExportDirectory('relative-folder')).toThrow();
+      expect(() => assertSafeExportDirectory(`${dir}${path.sep}..${path.sep}${path.basename(dir)}`)).toThrow();
+      expect(() => assertSafeExportDirectory(`${os.tmpdir()}/..\\escape`)).toThrow();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('rejects missing directories', () => {
