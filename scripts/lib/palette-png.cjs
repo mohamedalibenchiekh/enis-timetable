@@ -27,15 +27,15 @@ function chunk(name, data) {
 }
 
 function colorKey(red, green, blue, alpha) {
-  return (((red >> 3) << 6) | ((green >> 2) << 3) | (blue >> 3)) * 16 + (alpha >> 4);
+  return (((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3)) * 16 + (alpha >> 4);
 }
 
 function nearestColor(key, palette, cache) {
   const cached = cache.get(key);
   if (cached !== undefined) return cached;
   const bin = Math.floor(key / 16);
-  const red = ((bin >> 6) & 31) * 8 + 4;
-  const green = ((bin >> 3) & 63) * 4 + 2;
+  const red = ((bin >> 11) & 31) * 8 + 4;
+  const green = ((bin >> 5) & 63) * 4 + 2;
   const blue = (bin & 31) * 8 + 4;
   const alpha = (key % 16) * 16 + 8;
   let nearest = 0;
