@@ -8,6 +8,7 @@ test-output
 test-results
 playwright-report
 coverage
+ui-screenshots
 .env
 *.tsbuildinfo
 next-env.d.ts

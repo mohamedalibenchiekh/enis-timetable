@@ -1,33 +1,115 @@
 :root {
-  --bg: #f4f6f8;
-  --panel: #fff;
-  --ink: #1d2733;
-  --muted: #6a7686;
-  --line: #d9dee5;
-  --accent: #2b6cb0;
-  --accent-ink: #fff;
-  --danger: #b42318;
-  --ok: #1a7f37;
+  color-scheme: light;
+
+  /* Design tokens (adopted from docs/design/tokens.css / MASTER.md) */
+  --font-heading: "Fira Sans", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Fira Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --font-size-xs: 12px;
+  --font-size-sm: 13px;
+  --font-size-base: 15px;
+  --font-size-md: 16px;
+  --font-size-lg: 20px;
+  --font-size-xl: 24px;
+  --line-height-tight: 1.3;
+  --line-height-body: 1.5;
+
+  --space-xs: 2px;
+  --space-sm: 4px;
+  --space-md: 8px;
+  --space-lg: 12px;
+  --space-xl: 16px;
+  --space-2xl: 24px;
+  --space-3xl: 32px;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --control-min-height: 44px;
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
+  --color-primary: #2563eb;
+  --color-on-primary: #ffffff;
+  --color-primary-hover: #1d4ed8;
+  --color-secondary: #3b82f6;
+  --color-on-secondary: #0f172a;
+  --color-accent: #ea580c;
+  --color-on-accent: #111827;
+  --color-background: #f8fafc;
+  --color-foreground: #1e293b;
+  --color-card: #ffffff;
+  --color-card-foreground: #1e293b;
+  --color-muted: #e9eff8;
+  --color-muted-foreground: #475569;
+  --color-border: #e2e8f0;
+  --color-destructive: #dc2626;
+  --color-on-destructive: #ffffff;
+  --color-ring: #2563eb;
+  --color-selected: #eff6ff;
+  --color-success: #047857;
+  --color-warning: #b45309;
+
+  /* Legacy aliases kept for existing component styles */
+  --bg: var(--color-background);
+  --panel: var(--color-card);
+  --ink: var(--color-foreground);
+  --muted: var(--color-muted-foreground);
+  --line: var(--color-border);
+  --accent: var(--color-primary);
+  --accent-ink: var(--color-on-primary);
+  --danger: var(--color-destructive);
+  --ok: var(--color-success);
+  --accent-soft: var(--color-selected);
+
+  /* Day grid colours mirror the Word export — do not theme independently */
   --c-day: #c2d69b;
   --c-slot: #b8cce4;
   --c-bloc: #ffff99;
-  --accent-soft: #e8f0fe;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #14181d;
-    --panel: #1c2229;
-    --ink: #e6ebf1;
-    --muted: #93a0b0;
-    --line: #2f3944;
-    --accent: #5aa2e8;
-    --accent-ink: #0b1620;
-    --danger: #ff8a80;
-    --ok: #6bd78a;
-    --accent-soft: #1d3350;
+    color-scheme: dark;
+
+    --color-primary: #60a5fa;
+    --color-on-primary: #081427;
+    --color-primary-hover: #93c5fd;
+    --color-secondary: #7dd3fc;
+    --color-on-secondary: #081427;
+    --color-accent: #fbbf24;
+    --color-on-accent: #1c1917;
+    --color-background: #0b1220;
+    --color-foreground: #e6edf7;
+    --color-card: #111c2e;
+    --color-card-foreground: #e6edf7;
+    --color-muted: #1b2a42;
+    --color-muted-foreground: #afc0d6;
+    --color-border: #2c3e57;
+    --color-destructive: #f87171;
+    --color-on-destructive: #1a0f12;
+    --color-ring: #60a5fa;
+    --color-selected: #172a47;
+    --color-success: #6ee7b7;
+    --color-warning: #fcd34d;
+
+    --bg: var(--color-background);
+    --panel: var(--color-card);
+    --ink: var(--color-foreground);
+    --muted: var(--color-muted-foreground);
+    --line: var(--color-border);
+    --accent: var(--color-primary);
+    --accent-ink: var(--color-on-primary);
+    --danger: var(--color-destructive);
+    --ok: var(--color-success);
+    --accent-soft: var(--color-selected);
+
+    /* Day grid colours mirror the Word export — keep unchanged in dark mode */
+    --c-day: #c2d69b;
+    --c-slot: #b8cce4;
+    --c-bloc: #ffff99;
   }
   .warning {
-    color: #f5c542;
+    color: var(--color-warning);
   }
 }
 * {
@@ -39,10 +121,36 @@ body {
   height: 100%;
   background: var(--bg);
   color: var(--ink);
-  font:
-    14px/1.45 system-ui,
-    "Segoe UI",
-    sans-serif;
+  font-family: var(--font-body);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-body);
+}
+
+a {
+  color: var(--accent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+a:hover {
+  color: var(--color-primary-hover);
+}
+
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible,
+.btn:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible,
+[tabindex]:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 code {
   background: color-mix(in srgb, var(--ink) 8%, transparent);
@@ -51,22 +159,26 @@ code {
   font-size: 12px;
 }
 h1 {
-  font-size: 16px;
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-tight);
   margin: 0 0 14px;
 }
 h2 {
-  font-size: 18px;
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-tight);
   margin: 0 0 4px;
 }
 h3 {
-  font-size: 14px;
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-tight);
   margin: 18px 0 4px;
 }
 .muted {
   color: var(--muted);
 }
 .small {
-  font-size: 12px;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-body);
   margin: 2px 0;
 }
 .app {
@@ -123,9 +235,13 @@ button,
   color: var(--ink);
   padding: 7px 13px;
   border-radius: 8px;
+  min-height: var(--control-min-height);
   cursor: pointer;
   text-decoration: none;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 button:hover,
 .btn:hover {
@@ -194,6 +310,7 @@ button:disabled {
 .text {
   width: 100%;
   padding: 8px 10px;
+  min-height: var(--control-min-height);
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--bg);
@@ -468,9 +585,9 @@ table.grid {
   box-shadow: 0 4px 18px color-mix(in srgb, #000 18%, transparent);
 }
 .warning {
-  color: #9a6700;
-  background: color-mix(in srgb, #e6a700 12%, var(--panel));
-  border: 1px solid color-mix(in srgb, #e6a700 35%, var(--line));
+  color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 12%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--color-warning) 35%, var(--line));
   border-radius: 8px;
   padding: 8px 12px;
 }
@@ -905,6 +1022,7 @@ table.grid {
 .profilebar select {
   font: inherit;
   padding: 6px 8px;
+  min-height: var(--control-min-height);
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--bg);
@@ -975,6 +1093,7 @@ table.grid {
 .bloctable select {
   font: inherit;
   padding: 5px 6px;
+  min-height: var(--control-min-height);
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--bg);
