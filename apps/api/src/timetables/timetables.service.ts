@@ -1,7 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import * as fs from 'fs';
 import * as path from 'path';
 import JSZip from 'jszip';
 import { KnownRoom, SessionEntity, SourceFileInfo, Timetable } from '../entities/timetable.entity.js';
@@ -10,7 +9,7 @@ import { ParsedFile, SourceKind } from '../parser/types.js';
 import { buildDayGrid, DayGrid, MasterGridSession } from '../export/grid-builder.js';
 import { buildDayDocx } from '../export/docx-builder.js';
 import { dayFileName, ExportOptions } from '../export/options.js';
-import { assertSafeExportDirectory, resolveSafeExportFile } from './safe-export-path.js';
+import { assertSafeExportDirectory, publishExportsSafely } from './safe-export-path.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { NamesService } from '../names/names.service.js';
 import { NameResolver } from '../export/name-resolver.js';
@@ -325,12 +324,7 @@ export class TimetablesService {
 
   async exportToFolder(id: string, dir: string, profileId?: string) {
     const safeDir = assertSafeExportDirectory(dir);
-    const written: string[] = [];
-    for (const f of await this.allDocx(id, profileId)) {
-      const target = resolveSafeExportFile(safeDir, f.fileName);
-      fs.writeFileSync(target, f.buffer);
-      written.push(target);
-    }
+    const written = publishExportsSafely(safeDir, await this.allDocx(id, profileId));
     return { dir: safeDir, files: written };
   }
 }
