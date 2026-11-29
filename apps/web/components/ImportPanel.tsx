@@ -11,6 +11,19 @@ import {
   UploadResult,
 } from '@/lib/api';
 
+/** Decorative severity icon: the adjacent French text always carries the meaning. */
+function SeverityIcon({ kind }: { kind: 'warning' | 'danger' }) {
+  return (
+    <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+      {kind === 'warning' ? (
+        <path d="M8 1 15 14H1L8 1Zm0 4a.7.7 0 0 0-.7.7v3.1a.7.7 0 0 0 1.4 0V5.7A.7.7 0 0 0 8 5Zm0 7.3a.85.85 0 1 0 0 1.7.85.85 0 0 0 0-1.7Z" />
+      ) : (
+        <path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm2.5 9.1-.9.9L8 9.4l-1.6 1.6-.9-.9L7.1 8.5 5.5 6.9l.9-.9L8 7.6l1.6-1.6.9.9-1.6 1.6 1.6 1.6Z" />
+      )}
+    </svg>
+  );
+}
+
 export function ImportPanel({
   timetable,
   onDone,
@@ -113,6 +126,14 @@ export function ImportPanel({
     (timetable !== undefined || versions !== null) &&
     (!report || (report.canImport && (!report.dateMismatch?.isMismatch || confirmDateMismatch)));
 
+  // M3: one persistent, polite status region and one reserved assertive alert region.
+  const statusText = analyzing
+    ? 'Analyse en cours…'
+    : busy
+      ? 'Import en cours…'
+      : report
+        ? 'Analyse terminée — rapport disponible.'
+        : 'Prêt à importer.';
   return (
     <div className="card">
       {!timetable && (
@@ -138,8 +159,16 @@ export function ImportPanel({
         <>
           <div
             className={`drop ${over ? 'over' : ''} ${busy || analyzing ? 'disabled' : ''}`}
+            role="button"
+            tabIndex={0}
             onClick={() => {
               if (!busy && !analyzing) input.current?.click();
+            }}
+            onKeyDown={(e) => {
+              if (!busy && !analyzing && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                input.current?.click();
+              }
             }}
             onDragOver={(e) => {
               e.preventDefault();
@@ -160,6 +189,7 @@ export function ImportPanel({
               multiple
               hidden
               disabled={busy || analyzing}
+              onClick={(e) => e.stopPropagation()}
               onChange={(e) => e.target.files && add(e.target.files)}
             />
           </div>
@@ -187,21 +217,22 @@ export function ImportPanel({
 
           {!timetable && (
             <>
+              <label htmlFor="import-name" style={{ display: 'block' }}>
+                Nom (facultatif)
+              </label>
               <input
+                id="import-name"
+                name="name"
                 className="text"
-                placeholder="Nom (facultatif) — ex. S1 2026-2027"
+                placeholder="ex. S1 2026-2027"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                aria-describedby="import-name-help"
               />
+              <small id="import-name-help" className="muted">
+                Exemple : S1 2026-2027. Ce nom apparaîtra dans la liste des emplois du temps.
+              </small>
               {versions === null && <p className="muted small">Chargement des versions…</p>}
-              {versionsError && (
-                <p className="error small">
-                  Impossible de charger les versions : {versionsError}{' '}
-                  <button className="link" onClick={loadVersions}>
-                    Réessayer
-                  </button>
-                </p>
-              )}
               {versions !== null && versions.length > 0 && (
                 <label className="field">
                   <span>Nouvelle version de…</span>
@@ -226,8 +257,6 @@ export function ImportPanel({
               )}
             </>
           )}
-
-          {error && <p className="error">{error}</p>}
 
           <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem', alignItems: 'center' }}>
             <button
@@ -255,17 +284,12 @@ export function ImportPanel({
 
           {/* Date mismatch alert */}
           {report.dateMismatch.isMismatch && (
-            <div
-              className="alert-box warning"
-              style={{
-                border: '1px solid #f59e0b',
-                background: '#fffbeb',
-                padding: '1rem',
-                borderRadius: '6px',
-                marginBottom: '1rem',
-              }}
-            >
-              <h4 style={{ margin: '0 0 0.5rem 0', color: '#92400e' }}>
+            <div className="alert-box warning">
+              <h4
+                className="text-warning"
+                style={{ margin: '0 0 0.5rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+              >
+                <SeverityIcon kind="warning" />
                 Dates différentes détectées
               </h4>
               <p style={{ margin: '0 0 0.5rem 0' }}>
@@ -292,18 +316,14 @@ export function ImportPanel({
 
           {/* Blocking message */}
           {(!report.canImport || report.hasErrors) && (
-            <div
-              className="alert-box error"
-              style={{
-                border: '1px solid #ef4444',
-                background: '#fef2f2',
-                padding: '1rem',
-                borderRadius: '6px',
-                marginBottom: '1rem',
-                color: '#991b1b',
-              }}
-            >
-              <h4 style={{ margin: '0 0 0.5rem 0' }}>Import impossible</h4>
+            <div className="alert-box error" role="alert" aria-live="assertive">
+              <h4
+                className="text-danger"
+                style={{ margin: '0 0 0.5rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+              >
+                <SeverityIcon kind="danger" />
+                Import impossible
+              </h4>
               <p style={{ margin: 0 }}>
                 {report.blockingMessage ?? 'Des erreurs bloquantes empêchent l’importation de ces fichiers.'}
               </p>
@@ -312,23 +332,15 @@ export function ImportPanel({
 
           {/* Cross check info */}
           {report.crossCheck && (
-            <div
-              className="info-box"
-              style={{
-                border: '1px solid #3b82f6',
-                background: '#eff6ff',
-                padding: '0.75rem',
-                borderRadius: '6px',
-                marginBottom: '1rem',
-                fontSize: '0.9rem',
-              }}
-            >
+            <div className="info-box">
               <strong>Vérification croisée :</strong>{' '}
               Séances issues du CSV (source autoritaire) ; catalogues des salles, enseignants et groupes complétés à partir des PDF.
               {report.crossCheck.discrepancies.length > 0 && (
                 <ul style={{ margin: '0.5rem 0 0 1.25rem' }}>
                   {report.crossCheck.discrepancies.map((disc, idx) => (
-                    <li key={idx} className="small text-amber-700">{disc}</li>
+                    <li key={idx} className="small text-warning">
+                      <SeverityIcon kind="warning" /> {disc}
+                    </li>
                   ))}
                 </ul>
               )}
@@ -344,19 +356,19 @@ export function ImportPanel({
               marginBottom: '1rem',
             }}
           >
-            <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '6px' }}>
+            <div className="stat-tile">
               <div className="small muted">Séances</div>
               <strong style={{ fontSize: '1.25rem' }}>{report.summary.totalSessions}</strong>
             </div>
-            <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '6px' }}>
+            <div className="stat-tile">
               <div className="small muted">Salles</div>
               <strong style={{ fontSize: '1.25rem' }}>{report.summary.distinctRooms}</strong>
             </div>
-            <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '6px' }}>
+            <div className="stat-tile">
               <div className="small muted">Enseignants</div>
               <strong style={{ fontSize: '1.25rem' }}>{report.summary.distinctTeachers}</strong>
             </div>
-            <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '6px' }}>
+            <div className="stat-tile">
               <div className="small muted">Groupes</div>
               <strong style={{ fontSize: '1.25rem' }}>{report.summary.distinctGroups}</strong>
             </div>
@@ -377,24 +389,26 @@ export function ImportPanel({
                   </span>
                 </div>
                 {f.warnings.length > 0 && (
-                  <ul className="small text-amber-700" style={{ margin: '0.25rem 0 0 1.5rem' }}>
+                  <ul className="small text-warning" style={{ margin: '0.25rem 0 0 1.5rem' }}>
                     {f.warnings.map((w, wi) => (
-                      <li key={wi}>{w}</li>
+                      <li key={wi}>
+                        <SeverityIcon kind="warning" /> {w}
+                      </li>
                     ))}
                   </ul>
                 )}
                 {f.errors.length > 0 && (
-                  <ul className="small text-red-700" style={{ margin: '0.25rem 0 0 1.5rem' }}>
+                  <ul className="small text-danger" style={{ margin: '0.25rem 0 0 1.5rem' }}>
                     {f.errors.map((e, ei) => (
-                      <li key={ei}>{e}</li>
+                      <li key={ei}>
+                        <SeverityIcon kind="danger" /> {e}
+                      </li>
                     ))}
                   </ul>
                 )}
               </li>
             ))}
           </ul>
-
-          {error && <p className="error">{error}</p>}
 
           <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
             <button
@@ -419,6 +433,36 @@ export function ImportPanel({
           </div>
         </div>
       )}
+
+      <div
+        role="alert"
+        aria-live="assertive"
+        className="small"
+        style={{ minHeight: '1.5rem', marginTop: '0.75rem' }}
+      >
+        {versionsError && (
+          <span className="error">
+            <SeverityIcon kind="danger" /> Impossible de charger les versions : {versionsError}{' '}
+            <button className="link" onClick={loadVersions}>
+              Réessayer
+            </button>
+          </span>
+        )}
+        {error && (
+          <span className="error">
+            <SeverityIcon kind="danger" /> {error}
+          </span>
+        )}
+      </div>
+      <p
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="muted small"
+        style={{ minHeight: '1.5rem' }}
+      >
+        {statusText}
+      </p>
     </div>
   );
 }
