@@ -10,6 +10,7 @@ import { ParsedFile, SourceKind } from '../parser/types.js';
 import { buildDayGrid, DayGrid, MasterGridSession } from '../export/grid-builder.js';
 import { buildDayDocx } from '../export/docx-builder.js';
 import { dayFileName, ExportOptions } from '../export/options.js';
+import { assertSafeExportDirectory, resolveSafeExportFile } from './safe-export-path.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { NamesService } from '../names/names.service.js';
 import { NameResolver } from '../export/name-resolver.js';
@@ -323,14 +324,13 @@ export class TimetablesService {
   }
 
   async exportToFolder(id: string, dir: string, profileId?: string) {
-    if (!dir || !path.isAbsolute(dir) || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory())
-      throw new BadRequestException('Dossier invalide');
+    const safeDir = assertSafeExportDirectory(dir);
     const written: string[] = [];
     for (const f of await this.allDocx(id, profileId)) {
-      const target = path.join(dir, f.fileName);
+      const target = resolveSafeExportFile(safeDir, f.fileName);
       fs.writeFileSync(target, f.buffer);
       written.push(target);
     }
-    return { dir, files: written };
+    return { dir: safeDir, files: written };
   }
 }
