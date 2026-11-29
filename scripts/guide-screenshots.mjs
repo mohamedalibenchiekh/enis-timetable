@@ -6,7 +6,8 @@ import { spawn, spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
-import sharp from 'sharp';
+import { createCanvas, loadImage } from '@napi-rs/canvas';
+import { encodePalettePng } from './lib/palette-png.cjs';
 import { publishScreenshots } from './guide-screenshot-assets.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -69,8 +70,14 @@ async function startDatabase() {
 
 async function capture(page, file, selector) {
   await page.addStyleTag({ content: `.tlist .small { visibility: hidden !important; } ${selector} { outline: 4px solid #ff2828 !important; outline-offset: 4px !important; }` });
-  const buffer = await page.screenshot({ fullPage: false, animations: 'disabled' });
-  await sharp(buffer).png({ palette: true, quality: 86, effort: 10 }).toFile(path.join(stagedOutputDir, file));
+  const screenshot = await page.screenshot({ fullPage: false, animations: 'disabled' });
+  const image = await loadImage(screenshot);
+  const canvas = createCanvas(image.width, image.height);
+  const context = canvas.getContext('2d');
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(image, 0, 0);
+  await fs.promises.writeFile(path.join(stagedOutputDir, file), encodePalettePng(canvas));
   await page.evaluate(() => document.querySelectorAll('style').item(document.querySelectorAll('style').length - 1)?.remove());
 }
 
@@ -80,6 +87,28 @@ function runTool(command, args) {
     ? spawnSync(process.execPath, [npmCli, ...args], { encoding: 'utf8' })
     : spawnSync(command, args, { encoding: 'utf8' });
   if (result.status !== 0) throw new Error(`${command} a échoué : ${result.stderr || result.stdout}`);
+}
+
+async function fitImage(image, width, height) {
+  const canvas = createCanvas(width, height);
+  const context = canvas.getContext('2d');
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, width, height);
+  const scale = Math.min(width / image.width, height / image.height);
+  const scaledWidth = image.width * scale;
+  const scaledHeight = image.height * scale;
+  context.drawImage(image, (width - scaledWidth) / 2, (height - scaledHeight) / 2, scaledWidth, scaledHeight);
+  return canvas;
+}
+
+function caption(context, label, left, top) {
+  context.fillStyle = '#eef3f8';
+  context.fillRect(left, top, 620, 44);
+  context.fillStyle = '#182331';
+  context.font = '19px Arial';
+  context.fillText(label, left + 18, top + 29);
 }
 
 async function createBeforeAfter(fixtureFile, docxFile) {
@@ -96,17 +125,17 @@ async function createBeforeAfter(fixtureFile, docxFile) {
   await page.setContent(fixture, { waitUntil: 'load' });
   await page.screenshot({ path: htmlPage, fullPage: false });
   await browser.close();
-  const left = await sharp(htmlPage).resize(620, 720, { fit: 'contain', background: '#fff' }).png().toBuffer();
-  const right = await sharp(`${wordImage}.png`).resize(620, 720, { fit: 'contain', background: '#fff' }).png().toBuffer();
-  const caption = (label) => Buffer.from(`<svg width="620" height="44"><rect width="100%" height="100%" fill="#eef3f8"/><text x="18" y="29" font-family="Arial" font-size="19" fill="#182331">${label}</text></svg>`);
-  const composed = await sharp({ create: { width: 1280, height: 800, channels: 4, background: '#ffffff' } })
-    .composite([
-      { input: caption('Tableau HTML exporté depuis FET'), left: 12, top: 12 },
-      { input: caption('Document Word généré par ENISo'), left: 648, top: 12 },
-      { input: left, left: 12, top: 58 },
-      { input: right, left: 648, top: 58 },
-    ]).png({ palette: true, quality: 86, effort: 10 }).toBuffer();
-  await sharp(composed).toFile(path.join(stagedOutputDir, 'apercu-html-vers-word.png'));
+  const left = await fitImage(await loadImage(htmlPage), 620, 720);
+  const right = await fitImage(await loadImage(`${wordImage}.png`), 620, 720);
+  const composed = createCanvas(1280, 800);
+  const context = composed.getContext('2d');
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, 1280, 800);
+  caption(context, 'Tableau HTML exporté depuis FET', 12, 12);
+  caption(context, 'Document Word généré par ENISo', 648, 12);
+  context.drawImage(left, 12, 58);
+  context.drawImage(right, 648, 58);
+  await fs.promises.writeFile(path.join(stagedOutputDir, 'apercu-html-vers-word.png'), encodePalettePng(composed));
 }
 
 async function main() {
