@@ -6,7 +6,6 @@ import { spawn, spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
-import sharp from 'sharp';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fixtureDir = path.join(root, 'apps/api/test/fixtures');
@@ -91,6 +90,7 @@ function luminance([r, g, b]) {
   return 0.2126 * srgbToLinear(r) + 0.7152 * srgbToLinear(g) + 0.0722 * srgbToLinear(b);
 }
 function parseRgb(str) {
+  if (typeof str !== 'string') return null;
   const m = str.match(/rgba?\(([^)]+)\)/);
   if (!m) return null;
   const parts = m[1].split(',').map((x) => Number.parseFloat(x.trim()));
@@ -271,6 +271,86 @@ function analyzeProbes(probes) {
   return rows;
 }
 
+/** Reads real M8 surfaces (no injected markup) so before/after runs measure the same nodes. */
+async function measureM8(page) {
+  return page.evaluate(() => {
+    const effectiveBackground = (el) => {
+      for (let node = el; node; node = node.parentElement) {
+        const bg = getComputedStyle(node).backgroundColor;
+        if (bg && bg !== 'transparent' && !/rgba\(0,\s*0,\s*0,\s*0\)/.test(bg)) return bg;
+      }
+      return getComputedStyle(document.body).backgroundColor;
+    };
+    const read = (name, el) => {
+      if (!el) return null;
+      const cs = getComputedStyle(el);
+      return {
+        name,
+        text: (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 70),
+        color: cs.color,
+        background: effectiveBackground(el),
+        border: cs.borderTopStyle === 'none' ? null : cs.borderTopColor,
+        fontSize: cs.fontSize,
+        weight: cs.fontWeight,
+        inlineBackground: el.style.background || el.style.backgroundColor || null,
+        inlineColor: el.style.color || null,
+      };
+    };
+    const byText = (selector, needle) => Array.from(document.querySelectorAll(selector)).find((el) => (el.textContent || '').includes(needle));
+    const tag = (needle) => Array.from(document.querySelectorAll('.tag')).find((el) => (el.textContent || '').includes(needle));
+    const summaryCard = (needle) => Array.from(document.querySelectorAll('.names-section > div > div')).find((el) => (el.textContent || '').includes(needle));
+    const importedCell = Array.from(document.querySelectorAll('button')).find((el) => /#[0-9a-f]{6}|background:\s*rgb/i.test(el.getAttribute('style') || '') && (el.textContent || '').includes('Chiffre'));
+    const colors = [
+      ['badge erreur', tag('Erreur')],
+      ['badge attention', tag('Attention')],
+      ['badge info', tag('Info')],
+      ['badge actuelle', tag('Actuelle')],
+      ['badge salle à rechercher', Array.from(document.querySelectorAll('.tag')).find((el) => (el.textContent || '').includes('Salle à rechercher'))],
+      ['carte résumé erreur', summaryCard('Double réservations')],
+      ['carte résumé avertissement', summaryCard('Séances sans salle')],
+      ['carte résumé info', summaryCard('À rechercher')],
+      ['état vide aucun conflit', byText('strong', 'Aucun conflit correspondant')],
+      ['liste conflit erreur', byText('li', 'Salle occupée simultanément')],
+      ['liste conflit avertissement', byText('li', 'Aucune salle affectée')],
+      ['liste conflit info', byText('li', 'Salle à rechercher pour')],
+      ['programme actif', byText('div', 'Programme actif :')],
+      ['cellule grille focus', document.querySelector('td[tabindex]:focus')],
+      ['cellule grille sélectionnée', document.querySelector('td[tabindex][style*="outline"], td.grid-cell--focused')],
+      ['cellule couleur importée', importedCell],
+      ['boite conflits modale', byText('strong', 'conflit(s) détecté(s)')],
+      ['boite salles libres', byText('strong', 'Salles libres recommandées')],
+      ['boite créneaux alternatifs', byText('strong', 'Créneaux alternatifs libres')],
+      ['bouton salle même bloc', document.querySelector('.suggestion-room.surface-info') || Array.from(document.querySelectorAll('button')).find((el) => el.getAttribute('style')?.includes('background: rgb(226, 232, 240)'))],
+      ['avertissement éditeur', document.querySelector('p.warning, p.status-message.surface-warning')],
+      ['erreur modèle formulaire', byText('[role="alert"]', 'Impossible de charger le modèle')],
+    ];
+    return colors.map(([name, el]) => read(name, el)).filter(Boolean);
+  });
+}
+
+function analyzeM8(samples) {
+  const rows = [];
+  for (const sample of samples) {
+    const fg = parseRgb(sample.color);
+    const bg = parseRgb(sample.background);
+    if (fg && bg) {
+      const size = Number.parseFloat(sample.fontSize) || 15;
+      const minimum = size >= 24 || (size >= 19 && Number(sample.weight) >= 600) ? 3 : 4.5;
+      const ratio = contrast(fg, bg);
+      rows.push({ name: sample.name, text: sample.text, fontSize: sample.fontSize, fg: sample.color, bg: sample.background, ratio: fmtRatio(ratio), minimum, pass: ratio >= minimum });
+    }
+    const border = parseRgb(sample.border);
+    if (border && bg) {
+      const ratio = contrast(border, bg);
+      rows.push({ name: `${sample.name} border`, text: '', fontSize: sample.fontSize, fg: sample.border, bg: sample.background, ratio: fmtRatio(ratio), minimum: 3, pass: ratio >= 3 });
+    }
+    if (sample.inlineBackground || sample.inlineColor) {
+      rows.push({ name: `${sample.name} inline`, text: '', fontSize: sample.fontSize, fg: sample.inlineColor, bg: sample.inlineBackground, ratio: '—', minimum: null, pass: null });
+    }
+  }
+  return rows;
+}
+
 async function captureScreen(page, file) {
   await page.screenshot({ path: path.join(outDir, file), fullPage: true, animations: 'disabled' });
 }
@@ -288,8 +368,81 @@ async function ensureImportView(page) {
   await page.goto(`http://127.0.0.1:${webPortGlobal}`, { waitUntil: 'networkidle' });
 }
 
+const MASTER_SLOTS = Array.from({ length: 6 }, (_, index) => ({
+  index,
+  label: `${8 + index}:30 - ${9 + index}:00`,
+  rawLabel: `Créneau ${index + 1}`,
+  base: `${8 + index}:30 - ${9 + index}:00`,
+  dayOverrides: {},
+  note: '',
+}));
+
+function masterSession(day, slot, title, overrides = {}) {
+  return {
+    day, slot, slotSpan: 1, daySpan: 1, title, code: 'MAT', teachers: [], teacherKeys: [],
+    room: null, roomUnassigned: false, locationNote: '', frequency: '', tags: [], customTime: null,
+    color: null, note: '', rawText: `Texte source · ${title}`, confidence: 1, reasons: [], source: 'docx',
+    ...overrides,
+  };
+}
+
+function masterProgram(code, title, sessions, warnings = []) {
+  return {
+    code, title, kind: 'Master', academicYear: '2026-2027', semester: 'S1', coordinator: '', formRef: '',
+    effectiveFrom: '', footerText: '', version: 'v1.2', slots: MASTER_SLOTS, sessions, warnings,
+    confidence: 1, rawSnapshot: {}, source: 'docx',
+  };
+}
+
+/** Seeds deterministic master-program states (populated, conflicts, warnings, imported colours). */
+async function seedMasters(apiPort) {
+  const programs = [
+    masterProgram('M1-IA', 'Intelligence artificielle', [
+      masterSession(0, 0, 'Chiffre et codage', { room: 'A01', teachers: ['M. Benali'], teacherKeys: ['m benali'], color: 'B4C6E7' }),
+      masterSession(0, 0, 'Réseau avancé', { room: 'A01', teachers: ['Mme Karim'], teacherKeys: ['mme karim'], color: 'F8CBAD' }),
+      masterSession(1, 1, 'Projet tutoré', { roomUnassigned: true, color: 'D9E1F2' }),
+      masterSession(2, 2, 'Base de données', { color: 'FFE699' }),
+      masterSession(3, 3, 'Systèmes embarqués', { room: 'ZZ9', color: 'C6E0B4' }),
+    ], ['Dates différentes détectées entre les fichiers']),
+    masterProgram('M2-GI', 'Génie informatique', [
+      masterSession(0, 0, 'Algorithmique', { room: 'A01', teachers: ['M. Benali'], teacherKeys: ['m benali'], color: '2F5597' }),
+      masterSession(4, 4, 'Anglais technique', { room: 'B02', teachers: ['Mme Slim'], teacherKeys: ['mme slim'] }),
+    ]),
+  ];
+  for (const program of programs) {
+    const response = await fetch(`http://127.0.0.1:${apiPort}/api/programs`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ program, mode: 'new-version' }),
+    });
+    if (!response.ok) throw new Error(`Could not seed master program ${program.code}: ${response.status} ${await response.text()}`);
+  }
+}
+
+async function captureMasters(page, file, m8) {
+  await captureScreen(page, file);
+  m8[file] = analyzeM8(await measureM8(page));
+}
+
+/** Verifies that the editable grid can be reached and moved through with the keyboard alone. */
+async function checkGridKeyboard(page) {
+  const cells = page.locator('td[tabindex]');
+  await cells.first().focus();
+  const before = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') || null);
+  await page.keyboard.press('ArrowRight');
+  const after = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') || null);
+  const focusVisible = await page.evaluate(() => {
+    const cell = document.activeElement;
+    if (!cell) return false;
+    const style = getComputedStyle(cell);
+    return cell.classList.contains('grid-cell--focused') || (style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0);
+  });
+  return { tabStops: await cells.count(), before, after, arrowMoved: Boolean(before && after && before !== after), focusVisible };
+}
+
 async function runFlow(page, apiPort, scheme, width) {
   const suffix = `${width}-${scheme}`;
+  const m8 = {};
   await page.setViewportSize({ width, height: width === 1280 ? 800 : 900 });
   await page.emulateMedia({ colorScheme: scheme });
   await page.goto(`http://127.0.0.1:${webPortGlobal}`, { waitUntil: 'networkidle' });
@@ -351,13 +504,50 @@ async function runFlow(page, apiPort, scheme, width) {
     await captureScreen(page, `${suffix}-07-compare-populated.png`);
   }
 
-  // 08 masters
+  // 08 masters — empty import, empty conflicts, populated, selected cell, conflict modal, conflicts and error
   const mastersTab = page.getByRole('button', { name: 'Mastères' });
   if (await mastersTab.isVisible().catch(() => false)) {
     await mastersTab.click();
     await page.waitForTimeout(500);
   }
-  await captureScreen(page, `${suffix}-08-masters-import.png`);
+  await captureMasters(page, `${suffix}-08-masters-import.png`, m8);
+
+  await page.getByRole('button', { name: /Conflits globaux/ }).click();
+  await page.waitForTimeout(400);
+  await captureMasters(page, `${suffix}-08b-masters-conflicts-empty.png`, m8);
+
+  await seedMasters(apiPort);
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Mastères' }).click();
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: /Éditeur de programme/ }).click();
+  await page.locator('table.grid').first().waitFor({ state: 'visible' });
+  await captureMasters(page, `${suffix}-08c-masters-editor-populated.png`, m8);
+
+  // Selected cell: keyboard-only movement inside the editable grid.
+  const keyboard = await checkGridKeyboard(page);
+  await captureMasters(page, `${suffix}-08d-masters-editor-selected.png`, m8);
+
+  // Conflict modal with diagnostics, room suggestions and free slots.
+  await page.getByRole('button', { name: /Chiffre et codage/ }).first().click();
+  await page.getByRole('dialog', { name: 'Modifier la séance' }).waitFor({ state: 'visible' });
+  await page.waitForTimeout(600);
+  await captureMasters(page, `${suffix}-08e-masters-modal-conflict.png`, m8);
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: /Conflits globaux/ }).click();
+  await page.waitForTimeout(400);
+  await captureMasters(page, `${suffix}-08f-masters-conflicts-populated.png`, m8);
+
+  // Error state: force the form-settings request to fail while keeping the previous content visible.
+  await page.route('**/api/settings/masters-form', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"Modèle indisponible"}' }));
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Mastères' }).click();
+  await page.getByRole('button', { name: /Éditeur de programme/ }).click();
+  await page.locator('summary').filter({ hasText: 'Modèle du formulaire' }).click();
+  await page.waitForTimeout(400);
+  await captureMasters(page, `${suffix}-08g-masters-error.png`, m8);
+  await page.unroute('**/api/settings/masters-form');
 
   // 09 backups
   await page.goto(`http://127.0.0.1:${webPortGlobal}/sauvegardes/`, { waitUntil: 'networkidle' });
@@ -390,7 +580,31 @@ async function runFlow(page, apiPort, scheme, width) {
     analysisAnalyzed: analyzeContrast(analysisSample),
     probes,
     probeAnalyzed: analyzeProbes(probes),
+    keyboard,
+    m8,
   };
+}
+
+/** Builds a before/after PNG with the browser, avoiding an image-processing dependency. */
+async function composePair(browser, beforePath, afterPath, outputPath, gap = 12) {
+  const dataUrl = (file) => `data:image/png;base64,${fs.readFileSync(file).toString('base64')}`;
+  const page = await browser.newPage({ viewport: { width: 100, height: 100 } });
+  try {
+    await page.setContent(`<!doctype html><html><head><style>
+      html,body{margin:0;padding:0;background:#f8fafc}
+      body{display:flex;align-items:flex-start;gap:${gap}px}
+      img{display:block;max-width:none;flex:0 0 auto}
+    </style></head><body>
+      <img alt="Avant" src="${dataUrl(beforePath)}">
+      <img alt="Après" src="${dataUrl(afterPath)}">
+    </body></html>`, { waitUntil: 'load' });
+    const sizes = await page.evaluate(() => Array.from(document.images).map((image) => ({ width: image.naturalWidth, height: image.naturalHeight })));
+    if (sizes.length !== 2 || sizes.some((size) => !size.width || !size.height)) throw new Error(`Could not read composite dimensions for ${path.basename(outputPath)}`);
+    await page.setViewportSize({ width: sizes[0].width + gap + sizes[1].width, height: Math.max(sizes[0].height, sizes[1].height) });
+    await page.screenshot({ path: outputPath });
+  } finally {
+    await page.close();
+  }
 }
 
 let webPortGlobal = 0;
@@ -440,14 +654,12 @@ async function main() {
     postgres = null;
   }
 
-  await browser.close();
-
   const reportPath = path.join(outDir, 'contrast-report.json');
   const mdPath = path.join(outDir, 'contrast-report.md');
   fs.writeFileSync(reportPath, JSON.stringify(contrastReports, null, 2));
   const table = (title, rows) => [
-    `### ${title}`, '', '| Selector | Text | Font | FG | BG | Ratio |', '|---|---|---:|---|---|---:|',
-    ...rows.map((e) => `| ${e.selector} | ${e.text.replace(/\|/g, '/')} | ${e.fontSize} | ${e.fg} | ${e.bg} | ${e.ratio} |`),
+    `### ${title}`, '', '| Selector | Text | Font | FG | BG | Ratio | Minimum | Conforme |', '|---|---|---:|---|---|---:|---:|:---:|',
+    ...rows.map((e) => `| ${e.selector} | ${e.text.replace(/\|/g, '/')} | ${e.fontSize} | ${e.fg} | ${e.bg} | ${e.ratio} | ${e.minimum ?? '—'} | ${e.pass === undefined || e.pass === null ? '—' : e.pass ? 'oui' : 'non'} |`),
     '',
   ];
   const md = ['# Contrast report', '', ...contrastReports.map((r) => [
@@ -455,10 +667,12 @@ async function main() {
     ...table('Import screen (H5, M3)', r.importAnalyzed),
     ...table('Analysis report (H2, M7, M3)', r.analysisAnalyzed),
     ...table('Finding surfaces — injected probes (H2, M7)', r.probeAnalyzed),
+    ...table('M8 screens — measured real surfaces', Object.entries(r.m8).flatMap(([screen, rows]) => rows.map((row) => ({ ...row, selector: `${screen} · ${row.name}` })))),
     ...table('Last screen', r.analyzed),
     `Semantics (import): ${JSON.stringify(r.importSample.semantics)}`, '',
     `Semantics (analysis): ${JSON.stringify(r.analysisSample.semantics)}`, '',
     `Focus ring: ${r.sample.focusRing}`, '',
+    `Keyboard-only grid pass: ${JSON.stringify(r.keyboard)}`, '',
     'CSS vars: ' + JSON.stringify(r.sample.cssVars), '',
   ].join('\n'))].join('\n');
   fs.writeFileSync(mdPath, md);
@@ -472,28 +686,12 @@ async function main() {
     for (const file of fs.readdirSync(outDir).filter((name) => name.endsWith('.png'))) {
       const beforePath = path.join(beforeDir, file);
       if (!fs.existsSync(beforePath)) continue;
-      const [before, after] = await Promise.all([
-        sharp(beforePath).metadata(),
-        sharp(path.join(outDir, file)).metadata(),
-      ]);
-      const height = Math.max(before.height, after.height);
-      const [beforeBuffer, afterBuffer] = await Promise.all([
-        sharp(beforePath).toBuffer(),
-        sharp(path.join(outDir, file)).toBuffer(),
-      ]);
-      await sharp({
-        create: { width: before.width + gap + after.width, height, channels: 3, background: '#f8fafc' },
-      })
-        .composite([
-          { input: beforeBuffer, left: 0, top: 0 },
-          { input: afterBuffer, left: before.width + gap, top: 0 },
-        ])
-        .png()
-        .toFile(path.join(compareDir, file));
+      await composePair(browser, beforePath, path.join(outDir, file), path.join(compareDir, file), gap);
       count += 1;
     }
     console.log(`Before/after composites: ${compareDir} (${count} images)`);
   }
+  await browser.close();
 }
 
 try {

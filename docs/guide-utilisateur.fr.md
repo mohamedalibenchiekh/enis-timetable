@@ -182,8 +182,10 @@ Les corrections s’appliquent à tous les emplois du temps de cette base. Elles
 
 1. Dans la barre latérale, ouvrez **[Mastères]**. Sélectionnez un ou plusieurs fichiers `.docx` ou `.pdf`, puis choisissez éventuellement un emploi FET comme référence des horaires.
 2. Sélectionnez **[Analyser les fichiers]**. L’écran **[1. Analyse]** présente le programme détecté, l’année retenue, les avertissements de créneaux et la confiance moyenne. Un PDF numérisé sans couche texte est refusé.
-3. Dans **[2. Vérification]**, comparez le texte source et les champs extraits dans la grille par jour et créneau. Corrigez les champs, puis sélectionnez **[Confirmer ce nom]** pour ouvrir une invite et saisir le nom canonique de l’enseignant; le champ Enseignants de la grille doit être corrigé séparément si nécessaire. Pour une salle, sélectionnez **[Confirmer cette salle]** afin de saisir son nom canonique. Une salle non affectée est indiquée par le badge **[Salle à rechercher]**.
+3. Dans **[2. Vérification]**, comparez le texte source et les champs extraits dans la grille par jour et créneau. Corrigez les champs, puis sélectionnez **[Confirmer ce nom]** pour ouvrir une invite et saisir le nom canonique de l’enseignant; le champ Enseignants de la grille doit être corrigé séparément si nécessaire. Pour une salle, sélectionnez **[Confirmer cette salle]** afin de saisir son nom canonique. Une salle non affectée est indiquée par le badge **[Salle à rechercher]**, précédé du symbole ⚠.
 4. Si le code existe déjà, choisissez de remplacer la version courante (l’ancienne reste dans l’historique) ou d’enregistrer une nouvelle version. Sélectionnez **[Enregistrer le programme]** après vérification.
+
+Dans l’éditeur et la vue globale des conflits, les états sont toujours accompagnés d’une icône et d’un libellé : **⛔ Erreur**, **⚠ Attention** et **ℹ Info**. Les couleurs des cellules importées sont conservées telles quelles, avec un texte noir ou blanc choisi automatiquement pour rester lisible en mode clair comme en mode sombre.
 
 Les programmes sont stockés séparément des imports FET. L’année universitaire enregistrée est toujours **2026-2027**. Les créneaux suivent l’emploi FET choisi ou les horaires intégrés; les écarts reconnus sont signalés pour vérification. Les données extraites restent modifiables après import.
 

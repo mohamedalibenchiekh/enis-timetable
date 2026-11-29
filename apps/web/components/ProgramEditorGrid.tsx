@@ -20,6 +20,25 @@ const SLOTS = [
   { index: 5, label: '16:30 - 18:00' },
 ];
 
+/**
+ * Picks black or white text for an imported FET cell colour. The background is
+ * preserved exactly; only the text colour is chosen for readability.
+ */
+export function readableTextColor(color: string | null): string {
+  if (!color) return 'var(--ink)';
+  const trimmed = color.trim().replace(/^#/u, '');
+  const hex = /^[0-9a-f]{3}$/iu.test(trimmed)
+    ? trimmed.split('').map((digit) => `${digit}${digit}`).join('')
+    : trimmed;
+  if (!/^[0-9a-f]{6}$/iu.test(hex)) return 'var(--ink)';
+  const channels = [0, 2, 4].map((offset) => parseInt(hex.slice(offset, offset + 2), 16) / 255);
+  const linear = channels.map((channel) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4));
+  const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+  const contrastWithDark = (luminance + 0.05) / 0.05;
+  const contrastWithLight = 1.05 / (luminance + 0.05);
+  return contrastWithLight > contrastWithDark ? 'var(--cell-ink-dark)' : 'var(--cell-ink-light)';
+}
+
 export function ProgramEditorGrid({
   program,
   conflicts,
@@ -373,27 +392,16 @@ export function ProgramEditorGrid({
 
     const hasError = sessionConflicts.some((c) => c.severity === 'error');
     const hasWarn = sessionConflicts.some((c) => c.severity === 'warning');
-
-    const badgeColor = hasError ? '#b42318' : hasWarn ? '#856404' : '#2b6cb0';
-    const bgColor = hasError ? '#ffebee' : hasWarn ? '#fff9db' : '#e8f0fe';
+    const severity = hasError ? 'error' : hasWarn ? 'warning' : 'info';
+    const icon = hasError ? '⛔' : hasWarn ? '⚠' : 'ℹ';
 
     return (
       <span
+        className={`tag ${severity === 'error' ? 'surface-danger' : severity === 'warning' ? 'surface-warning' : 'surface-info'}`}
         title={sessionConflicts.map((c) => c.message).join('\n')}
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '2px',
-          padding: '1px 6px',
-          borderRadius: '4px',
-          fontSize: '11px',
-          fontWeight: 700,
-          color: badgeColor,
-          background: bgColor,
-          border: `1px solid ${badgeColor}`,
-        }}
+        style={{ fontSize: '11px', padding: '1px 6px', margin: 0, fontWeight: 700 }}
       >
-        ⚠ {sessionConflicts.length}
+        {icon} {sessionConflicts.length}
       </span>
     );
   };
@@ -436,8 +444,8 @@ export function ProgramEditorGrid({
       </div>
 
       {/* Status Messages */}
-      {error && <p className="error" role="alert" style={{ marginBottom: '1rem' }}>{error}</p>}
-      {success && <p className="ok" style={{ marginBottom: '1rem' }}>{success}</p>}
+      {error && <p className="status-message surface-danger" role="alert">⛔ {error}</p>}
+      {success && <p className="status-message surface-success">✓ {success}</p>}
 
       {/* Revision History Dropdown */}
       {showRevisions && (
@@ -461,19 +469,11 @@ export function ProgramEditorGrid({
               {revisions.map((rev) => (
                 <li
                   key={rev.id}
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    padding: '0.5rem 0.75rem',
-                    borderRadius: '4px',
-                    background: rev.revision === program.revision ? '#f0fdf4' : '#f8f9fa',
-                    border: `1px solid ${rev.revision === program.revision ? '#c3e6cb' : '#dee2e6'}`,
-                  }}
+                  className={`${rev.revision === program.revision ? 'surface-success' : 'surface-neutral'} revision-item`}
                 >
                   <div>
                     <strong>Révision {rev.revision}</strong>
-                    {rev.revision === program.revision && <span className="tag" style={{ marginLeft: '0.5rem', background: '#c3e6cb' }}>Actuelle</span>}
+                    {rev.revision === program.revision && <span className="tag surface-success" style={{ marginLeft: '0.5rem' }}>✓ Actuelle</span>}
                     <div className="small muted">
                       {rev.description || 'Modification de l’emploi du temps'} · {new Date(rev.createdAt).toLocaleString('fr-FR')}
                     </div>
@@ -532,11 +532,10 @@ export function ProgramEditorGrid({
                         e.preventDefault();
                         void handleDropSession(dayIndex, slot.index);
                       }}
+                      className={`${isFocused ? 'grid-cell--focused' : ''} ${isDropTarget ? 'grid-cell--drop' : ''}`.trim()}
                       style={{
                         verticalAlign: 'top',
                         padding: '4px',
-                        outline: isFocused ? '2px solid var(--accent)' : undefined,
-                        background: isDropTarget ? '#f8fafc' : undefined,
                         minHeight: '80px',
                         height: '100%',
                       }}
@@ -572,18 +571,10 @@ export function ProgramEditorGrid({
                                   openSessionModal(session);
                                 }
                               }}
+                              className={`grid-session ${conflictBadge ? 'grid-session--conflict' : ''}`.trim()}
                               style={{
-                                padding: '6px 8px',
-                                borderRadius: '6px',
-                                background: session.color ? `#${session.color.replace(/^#/u, '')}` : '#f0f4f8',
-                                border: `1px solid ${conflictBadge ? '#e53e3e' : '#cbd5e1'}`,
-                                cursor: 'grab',
-                                textAlign: 'left',
-                                boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '3px',
-                                width: '100%',
+                                background: session.color ? `#${session.color.replace(/^#/u, '')}` : 'var(--surface-neutral)',
+                                color: session.color ? readableTextColor(session.color) : 'var(--surface-neutral-ink)',
                               }}
                             >
                               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '4px' }}>
@@ -602,18 +593,9 @@ export function ProgramEditorGrid({
 
                               <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center', marginTop: '2px' }}>
                                 <span
-                                  className="tag"
-                                  style={{
-                                    fontSize: '11px',
-                                    padding: '1px 5px',
-                                    margin: 0,
-                                    background: isUnassigned ? '#fff3cd' : '#e2e8f0',
-                                    color: isUnassigned ? '#856404' : '#1e293b',
-                                    border: isUnassigned ? '1px dashed #856404' : undefined,
-                                    fontWeight: 600,
-                                  }}
+                                  className={`grid-session-room tag ${isUnassigned ? 'grid-session-room--warning surface-warning' : 'surface-neutral'}`}
                                 >
-                                  {roomLabel}
+                                  {isUnassigned ? `⚠ ${roomLabel}` : roomLabel}
                                 </span>
                                 {session.customTime && (
                                   <span className="small muted" style={{ fontSize: '10px' }}>
@@ -664,32 +646,12 @@ export function ProgramEditorGrid({
               closeModal();
             }
           }}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.5)',
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            zIndex: 1000,
-            padding: '1rem',
-          }}
+          className="modal-backdrop"
           onClick={(e) => {
             if (e.target === e.currentTarget) closeModal();
           }}
         >
-          <div
-            style={{
-              background: 'var(--panel)',
-              borderRadius: '12px',
-              maxWidth: '680px',
-              width: '100%',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-              padding: '1.5rem',
-              boxShadow: '0 10px 25px rgba(0,0,0,0.2)',
-            }}
-          >
+          <div className="modal-panel" role="document">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
               <div>
                 <h3 id="session-modal-title" style={{ margin: 0 }}>Modifier la séance</h3>
@@ -704,19 +666,11 @@ export function ProgramEditorGrid({
 
             {/* Diagnostics & Conflicts Box */}
             {activeSessionConflicts.length > 0 && (
-              <div
-                style={{
-                  padding: '0.75rem 1rem',
-                  borderRadius: '8px',
-                  background: '#ffebee',
-                  border: '1px solid #f5c6cb',
-                  marginBottom: '1rem',
-                }}
-              >
-                <strong style={{ color: '#b42318', fontSize: '13px' }}>
+              <div className="grid-message surface-danger" role="alert">
+                <strong>
                   ⚠ {activeSessionConflicts.length} conflit(s) détecté(s) pour cette séance :
                 </strong>
-                <ul style={{ margin: '0.5rem 0 0', paddingLeft: '1.25rem', fontSize: '12px', color: '#b42318' }}>
+                <ul>
                   {activeSessionConflicts.map((c) => (
                     <li key={c.id}>{c.message}</li>
                   ))}
@@ -725,15 +679,7 @@ export function ProgramEditorGrid({
             )}
 
             {/* Room Suggestions Box */}
-            <div
-              style={{
-                padding: '0.75rem 1rem',
-                borderRadius: '8px',
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                marginBottom: '1rem',
-              }}
-            >
+            <div className="grid-message surface-neutral">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
                 <strong style={{ fontSize: '13px' }}>Salles libres recommandées pour ce créneau</strong>
                 {loadingSuggestions && <span className="muted small">Recherche…</span>}
@@ -757,15 +703,7 @@ export function ProgramEditorGrid({
                   {suggestions.freeRooms.slice(0, 20).map((r) => (
                     <button
                       key={r.room}
-                      className="link"
-                      style={{
-                        padding: '2px 6px',
-                        borderRadius: '4px',
-                        background: r.isSameBloc ? '#e2e8f0' : '#f1f5f9',
-                        fontWeight: r.isSameBloc ? 700 : 400,
-                        fontSize: '11px',
-                        border: '1px solid #cbd5e1',
-                      }}
+                      className={`suggestion-room ${r.isSameBloc ? 'surface-info' : 'surface-neutral'}`}
                       onClick={() => assignRoom(r.room)}
                     >
                       {r.room}
@@ -781,31 +719,15 @@ export function ProgramEditorGrid({
 
             {/* Free Slots Suggestions */}
             {suggestions?.freeSlots && suggestions.freeSlots.length > 0 && (
-              <div
-                style={{
-                  padding: '0.75rem 1rem',
-                  borderRadius: '8px',
-                  background: '#f0fdf4',
-                  border: '1px solid #bbf7d0',
-                  marginBottom: '1rem',
-                }}
-              >
-                <strong style={{ fontSize: '13px', color: '#166534' }}>
-                  Créneaux alternatifs libres (sans conflit de salle ni d’enseignant)
+              <div className="grid-message surface-success">
+                <strong>
+                  ✓ Créneaux alternatifs libres (sans conflit de salle ni d’enseignant)
                 </strong>
                 <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
                   {suggestions.freeSlots.slice(0, 10).map((fs) => (
                     <button
                       key={`${fs.day}:${fs.slot}`}
-                      className="link"
-                      style={{
-                        padding: '2px 6px',
-                        borderRadius: '4px',
-                        background: '#dcfce7',
-                        fontSize: '11px',
-                        border: '1px solid #86efac',
-                        color: '#166534',
-                      }}
+                      className="suggestion-room surface-success"
                       onClick={() => moveToSlot(fs.day, fs.slot)}
                     >
                       {fs.dayName} créneau {fs.slot + 1}

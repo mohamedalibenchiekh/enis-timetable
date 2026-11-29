@@ -6,6 +6,12 @@ const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 const STANDARD_SLOTS = ['08:30 - 10:00', '10:15 - 11:45', 'Pause (12:00 - 13:00)', '13:00 - 14:30', '14:45 - 16:15', '16:30 - 18:00'];
 const FRIDAY_SLOTS = ['08:30 - 10:00', '10:15 - 11:45', 'Pause (12:00 - 14:00)', '14:00 - 15:30', '15:45 - 17:15', '17:30 - 19:00'];
 
+const SEVERITY = {
+  error: { icon: '⛔', label: 'Erreur', surface: 'surface-danger' },
+  warning: { icon: '⚠', label: 'Attention', surface: 'surface-warning' },
+  info: { icon: 'ℹ', label: 'Info', surface: 'surface-info' },
+} as const;
+
 function getSlotLabel(
   day: number,
   slot: number,
@@ -58,14 +64,8 @@ export function GlobalConflictsPanel({
   }, [conflicts]);
 
   const severityBadge = (sev: ConflictSeverity) => {
-    switch (sev) {
-      case 'error':
-        return <span className="tag" style={{ background: '#ffdddd', color: '#b42318', fontWeight: 600 }}>Erreur</span>;
-      case 'warning':
-        return <span className="tag" style={{ background: '#fff3cd', color: '#856404', fontWeight: 600 }}>Attention</span>;
-      case 'info':
-        return <span className="tag" style={{ background: '#e8f0fe', color: '#2b6cb0', fontWeight: 600 }}>Info</span>;
-    }
+    const { icon, label, surface } = SEVERITY[sev];
+    return <span className={`tag ${surface}`}>{icon} {label}</span>;
   };
 
   const typeLabel = (type: Conflict['type']) => {
@@ -102,19 +102,19 @@ export function GlobalConflictsPanel({
         )}
       </div>
 
-      {/* Summary Cards */}
+      {/* Summary cards — the icon states the result, the surface only reinforces it */}
       <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', margin: '1rem 0' }}>
-        <div style={{ padding: '0.75rem 1.25rem', borderRadius: '8px', background: counts.err ? '#ffebee' : '#f0fdf4', border: `1px solid ${counts.err ? '#f5c6cb' : '#c3e6cb'}` }}>
-          <strong style={{ fontSize: '1.25rem', color: counts.err ? '#b42318' : '#1a7f37' }}>{counts.err}</strong>
-          <div className="small muted">Double réservations (salle / enseignant)</div>
+        <div className={`conflict-summary ${counts.err ? 'surface-danger' : 'surface-success'}`}>
+          <strong>{counts.err ? '⛔' : '✓'} {counts.err}</strong>
+          <div className="small">Double réservations (salle / enseignant)</div>
         </div>
-        <div style={{ padding: '0.75rem 1.25rem', borderRadius: '8px', background: counts.warn ? '#fff9db' : '#f8f9fa', border: `1px solid ${counts.warn ? '#ffe066' : '#dee2e6'}` }}>
-          <strong style={{ fontSize: '1.25rem', color: counts.warn ? '#856404' : '#495057' }}>{counts.warn}</strong>
-          <div className="small muted">Séances sans salle</div>
+        <div className={`conflict-summary ${counts.warn ? 'surface-warning' : 'surface-neutral'}`}>
+          <strong>{counts.warn ? '⚠' : '✓'} {counts.warn}</strong>
+          <div className="small">Séances sans salle</div>
         </div>
-        <div style={{ padding: '0.75rem 1.25rem', borderRadius: '8px', background: '#f8f9fa', border: '1px solid #dee2e6' }}>
-          <strong style={{ fontSize: '1.25rem', color: '#2b6cb0' }}>{counts.info}</strong>
-          <div className="small muted">À rechercher / Hors FET</div>
+        <div className="conflict-summary surface-info">
+          <strong>ℹ {counts.info}</strong>
+          <div className="small">À rechercher / Hors FET</div>
         </div>
       </div>
 
@@ -151,13 +151,11 @@ export function GlobalConflictsPanel({
         </label>
       </div>
 
-      {/* Conflict List */}
+      {/* Conflict list */}
       {filtered.length === 0 ? (
-        <div style={{ padding: '2rem', textAlign: 'center', background: '#f0fdf4', borderRadius: '8px', border: '1px solid #c3e6cb', margin: '1rem 0' }}>
-          <strong style={{ color: '#1a7f37', fontSize: '1.1rem' }}>✓ Aucun conflit correspondant</strong>
-          <p className="muted small" style={{ margin: '0.25rem 0 0' }}>
-            Tous les créneaux et affectations de salles sont cohérents.
-          </p>
+        <div className="conflict-empty surface-success">
+          <strong>✓ Aucun conflit correspondant</strong>
+          <p className="small">Tous les créneaux et affectations de salles sont cohérents.</p>
         </div>
       ) : (
         <ul style={{ listStyle: 'none', padding: 0, margin: '1rem 0', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -168,30 +166,20 @@ export function GlobalConflictsPanel({
             return (
               <li
                 key={conflict.id}
-                style={{
-                  padding: '1rem',
-                  borderRadius: '8px',
-                  background: 'var(--panel)',
-                  border: `1px solid ${conflict.severity === 'error' ? '#f5c6cb' : conflict.severity === 'warning' ? '#ffe066' : 'var(--line)'}`,
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
-                }}
+                className={`conflict-item ${SEVERITY[conflict.severity].surface}`}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.5rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                     {severityBadge(conflict.severity)}
-                    <span className="muted small"><strong>{typeLabel(conflict.type)}</strong></span>
-                    <span className="muted small">· {dayLabel} · {slotLabel}</span>
+                    <span className="small"><strong>{typeLabel(conflict.type)}</strong></span>
+                    <span className="small">· {dayLabel} · {slotLabel}</span>
                   </div>
                   {conflict.resource && (
-                    <span className="tag" style={{ background: '#f1f3f5', fontWeight: 600 }}>
-                      {conflict.resource}
-                    </span>
+                    <span className="tag surface-neutral">{conflict.resource}</span>
                   )}
                 </div>
 
-                <p style={{ margin: '0 0 0.5rem', fontSize: '13px', lineHeight: 1.4 }}>
-                  {conflict.message}
-                </p>
+                <p>{conflict.message}</p>
 
                 {conflict.sessions && conflict.sessions.length > 0 && (
                   <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
@@ -202,16 +190,7 @@ export function GlobalConflictsPanel({
                       return (
                         <div
                           key={idx}
-                          style={{
-                            padding: '0.35rem 0.65rem',
-                            borderRadius: '4px',
-                            background: isMaster ? '#f0f7ff' : '#f8f9fa',
-                            border: `1px solid ${isMaster ? '#cce5ff' : '#e9ecef'}`,
-                            fontSize: '12px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.5rem',
-                          }}
+                          className={`session-chip ${isMaster ? 'surface-info' : 'surface-neutral'}`}
                         >
                           <span>
                             <strong>{s.source}</strong> : {s.title}
