@@ -1,6 +1,7 @@
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
+import { resolveUnder } from './safe-path';
 
 export interface ProcessInspector {
   isPidAlive(pid: number): boolean;
@@ -177,7 +178,7 @@ export function inspectAndCleanPostmasterPid(
   inspector: ProcessInspector = new SystemProcessInspector(),
   log: (msg: string) => void = () => {},
 ): PostmasterPidInspectionResult {
-  const pidFile = path.join(dataDir, 'postmaster.pid');
+  const pidFile = resolveUnder(dataDir, 'postmaster.pid');
   if (!fs.existsSync(pidFile)) {
     return { cleaned: false };
   }

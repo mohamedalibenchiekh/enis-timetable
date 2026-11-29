@@ -18,6 +18,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
+import { resolveUnder } from '../safe-path';
 import { compareVersions } from './parse';
 
 export interface SeenState {
@@ -67,7 +68,7 @@ export function decideShowChangelog(opts: {
 // ── Persistence ──────────────────────────────────────────────────────────────
 
 function statePath(userDataPath: string): string {
-  return path.join(userDataPath, 'state.json');
+  return resolveUnder(userDataPath, 'state.json');
 }
 
 /** Read lastSeenChangelogVersion from state.json. Returns null on any error. */

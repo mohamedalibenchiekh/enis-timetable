@@ -1,5 +1,5 @@
 import * as fs from 'fs';
-import * as path from 'path';
+import { resolveUnder } from './safe-path';
 
 export interface UpgradeBackupOptions {
   now?: () => Date;
@@ -23,8 +23,8 @@ export function backupBeforeUpgrade(
   log: (message: string) => void,
   options: UpgradeBackupOptions = {},
 ): UpgradeBackupResult {
-  const statePath = path.join(userDataPath, 'state.json');
-  const databasePath = path.join(userDataPath, 'database');
+  const statePath = resolveUnder(userDataPath, 'state.json');
+  const databasePath = resolveUnder(userDataPath, 'database');
   let previousVersion: string | null = null;
   let existingState: Record<string, unknown> = {};
 
@@ -49,9 +49,9 @@ export function backupBeforeUpgrade(
   let backupFailed = false;
 
   if (changed && previousVersion !== null && fs.existsSync(databasePath)) {
-    const backupRoot = path.join(userDataPath, 'backups');
+    const backupRoot = resolveUnder(userDataPath, 'backups');
     const timestamp = (options.now?.() ?? new Date()).toISOString().replace(/[-:.]/g, '');
-    backupPath = path.join(backupRoot, `database-${safeVersion(previousVersion)}-${timestamp}`);
+    backupPath = resolveUnder(backupRoot, `database-${safeVersion(previousVersion)}-${timestamp}`);
     let copySucceeded = false;
     let backupCreated = false;
 
@@ -72,7 +72,7 @@ export function backupBeforeUpgrade(
       const backups = fs.readdirSync(backupRoot, { withFileTypes: true })
         .filter((entry) => entry.isDirectory() && entry.name.startsWith('database-'))
         .map((entry) => {
-          const fullPath = path.join(backupRoot, entry.name);
+          const fullPath = resolveUnder(backupRoot, entry.name);
           return { fullPath, mtime: fs.statSync(fullPath).mtimeMs };
         })
         .sort((a, b) => b.mtime - a.mtime || b.fullPath.localeCompare(a.fullPath));
