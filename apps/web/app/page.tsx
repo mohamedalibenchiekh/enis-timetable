@@ -120,8 +120,7 @@ export default function Home() {
                 aria-current={t.id === selId ? 'true' : undefined}
                 onClick={() => { setSelId(t.id); setImportMode(null); setStatus(''); setActiveTab('schedule'); }}
               >
-                {t.id === selId && <span className="tlist-current" aria-hidden="true">▸ </span>}
-                <strong>{t.name}</strong>
+                <strong>{t.id === selId && <span className="tlist-current" aria-hidden="true">▸ </span>}{t.name}</strong>
                 <span className="muted small">{new Date(t.createdAt).toLocaleDateString('fr-FR')}</span>
               </button>
             </li>

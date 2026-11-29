@@ -57,7 +57,7 @@ describe('H4 — timetable picker is keyboard operable', () => {
     expect(entries[0].getAttribute('aria-current')).toBe('true');
     expect(entries[1].hasAttribute('aria-current')).toBe(false);
     // The current entry has a visible marker, so the state is not colour-only.
-    expect(entries[0].querySelector('.tlist-current')?.textContent).toContain('▸');
+    expect(entries[0].querySelector('strong .tlist-current')?.textContent).toContain('▸');
     expect(entries[1].querySelector('.tlist-current')).toBeNull();
   });
 
