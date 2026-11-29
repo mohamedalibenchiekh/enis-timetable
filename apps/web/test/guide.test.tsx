@@ -239,3 +239,20 @@ describe('guide search highlighting', () => {
     await waitFor(() => expect(container.querySelector('.guide-content mark')?.textContent).toBe('efg'));
   });
 });
+
+describe('guide HTML sanitization', () => {
+  it('strips executable markup while keeping guide headings and anchors', async () => {
+    const { container } = render(
+      <Guide
+        html={'<h2 id="chapitre">Chapitre</h2><p>Texte</p><a href="#chapitre">Lien</a><script>window.__xss = true</script><img src="/guide/a.png" alt="A" onerror="window.__xss = true" /><a href="javascript:alert(1)">Piège</a>'}
+        version="1.0.0"
+      />,
+    );
+    await waitFor(() => expect(container.querySelector('.guide-content h2#chapitre')?.textContent).toBe('Chapitre'));
+    expect(container.querySelector('.guide-content a[href="#chapitre"]')).not.toBeNull();
+    expect(container.querySelector('.guide-content img[alt="A"][src="/guide/a.png"]')).not.toBeNull();
+    expect(container.querySelector('.guide-content script')).toBeNull();
+    expect(container.querySelector('.guide-content [onerror]')).toBeNull();
+    expect(container.querySelector('.guide-content a[href^="javascript:"]')).toBeNull();
+  });
+});

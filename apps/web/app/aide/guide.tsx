@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import DOMPurify from 'isomorphic-dompurify';
 
 type Heading = { id: string; text: string; level: number; chapter: string; content: string };
 
@@ -32,6 +33,8 @@ export default function Guide({ html, version }: { html: string; version: string
     }
     setHeadings(items);
   }, []);
+
+  const sanitizedHtml = useMemo(() => DOMPurify.sanitize(html, { USE_PROFILES: { html: true }, ADD_ATTR: ['id'] }), [html]);
 
   const visibleChapters = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('fr');
@@ -114,7 +117,7 @@ export default function Guide({ html, version }: { html: string; version: string
           </nav>
           <a className="guide-print" href="#" onClick={(event) => { event.preventDefault(); window.print(); }}>Imprimer / enregistrer en PDF</a>
         </aside>
-        <main id="guide-main" className="guide-content" tabIndex={-1} dangerouslySetInnerHTML={{ __html: html }} />
+        <main id="guide-main" className="guide-content" tabIndex={-1} dangerouslySetInnerHTML={{ __html: sanitizedHtml }} />
       </div>
       <footer className="guide-footer"><span>Emplois du temps ENISo · version {version}</span><a href="#top">Haut de page</a></footer>
       <a className="guide-back-top" href="#top">Haut de page</a>
