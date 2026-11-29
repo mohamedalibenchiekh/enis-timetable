@@ -255,4 +255,20 @@ describe('guide HTML sanitization', () => {
     expect(container.querySelector('.guide-content [onerror]')).toBeNull();
     expect(container.querySelector('.guide-content a[href^="javascript:"]')).toBeNull();
   });
+
+  it('keeps H4-H6 headings but strips unsupported tags and attributes', async () => {
+    const { container } = render(
+      <Guide
+        html={'<h2 id="chapitre">Chapitre</h2><h4 id="niveau-4">Niveau 4</h4><h5 id="niveau-5">Niveau 5</h5><h6 id="niveau-6">Niveau 6</h6><div id="unsupported">Texte conservé</div><p data-guide="test" aria-label="non autorisé">Paragraphe</p>'}
+        version="1.0.0"
+      />,
+    );
+
+    await waitFor(() => expect(container.querySelector('.guide-content h6#niveau-6')?.textContent).toBe('Niveau 6'));
+    expect(container.querySelector('.guide-content h4#niveau-4')).not.toBeNull();
+    expect(container.querySelector('.guide-content h5#niveau-5')).not.toBeNull();
+    expect(container.querySelector('.guide-content h6#niveau-6')).not.toBeNull();
+    expect(container.querySelector('.guide-content > div#unsupported')).toBeNull();
+    expect(container.querySelector('.guide-content p[data-guide], .guide-content p[aria-label]')).toBeNull();
+  });
 });
