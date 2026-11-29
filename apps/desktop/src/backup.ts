@@ -71,9 +71,13 @@ export function backupBeforeUpgrade(
 
       const backups = fs.readdirSync(backupRoot, { withFileTypes: true })
         .filter((entry) => entry.isDirectory() && entry.name.startsWith('database-'))
-        .map((entry) => {
-          const fullPath = resolveUnder(backupRoot, entry.name);
-          return { fullPath, mtime: fs.statSync(fullPath).mtimeMs };
+        .flatMap((entry) => {
+          try {
+            const fullPath = resolveUnder(backupRoot, entry.name);
+            return [{ fullPath, mtime: fs.statSync(fullPath).mtimeMs }];
+          } catch {
+            return [];
+          }
         })
         .sort((a, b) => b.mtime - a.mtime || b.fullPath.localeCompare(a.fullPath));
       for (const oldBackup of backups.slice(2)) fs.rmSync(oldBackup.fullPath, { recursive: true, force: true });
