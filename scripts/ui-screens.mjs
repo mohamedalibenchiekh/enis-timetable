@@ -182,12 +182,21 @@ async function measureFindingProbes(page) {
     host.style.position = 'fixed';
     host.style.left = '-10000px';
     host.style.top = '0';
-    host.innerHTML = [
-      '<div class="alert-box warning"><h4 class="text-warning">Dates différentes détectées</h4></div>',
-      '<div class="alert-box error"><h4 class="text-danger">Import impossible</h4></div>',
-      '<div class="info-box">Vérification croisée : séances</div>',
-      '<div class="stat-tile"><div class="small muted">Séances</div><strong>7</strong></div>',
-    ].join('');
+    const append = (parent, tag, className, text) => {
+      const el = document.createElement(tag);
+      if (className) el.className = className;
+      if (text !== undefined) el.textContent = text;
+      parent.appendChild(el);
+      return el;
+    };
+    const warningBox = append(host, 'div', 'alert-box warning');
+    append(warningBox, 'h4', 'text-warning', 'Dates différentes détectées');
+    const errorBox = append(host, 'div', 'alert-box error');
+    append(errorBox, 'h4', 'text-danger', 'Import impossible');
+    append(host, 'div', 'info-box', 'Vérification croisée : séances');
+    const tile = append(host, 'div', 'stat-tile');
+    append(tile, 'div', 'small muted', 'Séances');
+    append(tile, 'strong', '', '7');
     document.body.appendChild(host);
     const effectiveBg = (el) => {
       for (let node = el; node; node = node.parentElement) {
