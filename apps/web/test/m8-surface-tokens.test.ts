@@ -8,17 +8,37 @@ const components = ['GlobalConflictsPanel', 'ProgramEditorGrid', 'ProgramsPanel'
   source: fs.readFileSync(path.resolve(__dirname, `../components/${name}.tsx`), 'utf8'),
 }));
 
+function parseDeclarations(body: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const declaration of body.replace(/\/\*[\s\S]*?\*\//g, '').split(';')) {
+    const found = declaration.match(/^\s*(--[a-z0-9-]+|background|color|border-color)\s*:\s*([^;]+)/i);
+    if (found) result[found[1]] = found[2].trim();
+  }
+  return result;
+}
+
 function declarations(source: string, selector: string): Record<string, string> {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const matches = source.matchAll(new RegExp(`${escaped}\\s*\\{([\\s\\S]*?)\\}`, 'gm'));
   const result: Record<string, string> = {};
-  for (const match of matches) {
-    for (const declaration of match[1].split(';')) {
-      const found = declaration.match(/^\s*(--[a-z0-9-]+|background|color|border-color)\s*:\s*([^;]+)/i);
-      if (found) result[found[1]] = found[2].trim();
+  for (const match of matches) Object.assign(result, parseDeclarations(match[1]));
+  return result;
+}
+
+function rootBlock(source: string): string {
+  const index = source.indexOf(':root');
+  if (index < 0) return '';
+  const open = source.indexOf('{', index);
+  if (open < 0) return '';
+  let depth = 0;
+  for (let cursor = open; cursor < source.length; cursor += 1) {
+    if (source[cursor] === '{') depth += 1;
+    else if (source[cursor] === '}') {
+      depth -= 1;
+      if (depth === 0) return source.slice(open + 1, cursor);
     }
   }
-  return result;
+  return '';
 }
 
 function resolve(value: string | undefined, vars: Record<string, string>, depth = 0): string {
@@ -29,10 +49,11 @@ function resolve(value: string | undefined, vars: Record<string, string>, depth 
 }
 
 function tokens(theme: 'light' | 'dark'): Record<string, string> {
-  const root = declarations(css, ':root');
-  const darkMedia = css.match(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{([\s\S]*?)\n\}/m);
-  const dark = darkMedia ? declarations(darkMedia[1], ':root') : {};
-  return theme === 'light' ? root : { ...root, ...dark };
+  const darkAt = css.search(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{/m);
+  const light = parseDeclarations(rootBlock(css.slice(0, darkAt < 0 ? css.length : darkAt)));
+  if (theme === 'light') return light;
+  const dark = darkAt < 0 ? {} : parseDeclarations(rootBlock(css.slice(darkAt)));
+  return { ...light, ...dark };
 }
 
 function rgb(value: string): [number, number, number] {
@@ -79,10 +100,21 @@ describe('M8 semantic surfaces', () => {
     expect(rule['border-color'], `border (${surface})`).toBe(`var(--surface-${surface}-border)`);
   });
 
+  it('keeps light tokens independent from the dark media query', () => {
+    expect(tokens('light')['--surface-warning']).toBe('#fff7ed');
+    expect(tokens('dark')['--surface-warning']).toBe('#2a2415');
+  });
+
   it('removes hard-coded hex backgrounds and text colours from the three panels', () => {
     for (const { name, source } of components) {
       expect(source, `${name} hex literals`).not.toMatch(/['"`]#[0-9a-f]{3,8}['"`]/iu);
       expect(source, `${name} inline hex colours`).not.toMatch(/(?:background|backgroundColor|color|border(?:Color|Bottom)?)\s*:\s*['"`]#/iu);
+    }
+  });
+
+  it('uses vector icons instead of emoji glyphs in the three panels', () => {
+    for (const { name, source } of components) {
+      expect(source, `${name} emoji status icons`).not.toMatch(/[⛔⚠ℹ✓✕⏱]/u);
     }
   });
 });

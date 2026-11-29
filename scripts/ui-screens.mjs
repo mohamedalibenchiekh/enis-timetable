@@ -272,8 +272,8 @@ function analyzeProbes(probes) {
 }
 
 /** Reads real M8 surfaces (no injected markup) so before/after runs measure the same nodes. */
-async function measureM8(page) {
-  return page.evaluate(() => {
+async function measureM8(page, required = []) {
+  return page.evaluate((requiredNames) => {
     const effectiveBackground = (el) => {
       for (let node = el; node; node = node.parentElement) {
         const bg = getComputedStyle(node).backgroundColor;
@@ -282,7 +282,11 @@ async function measureM8(page) {
       return getComputedStyle(document.body).backgroundColor;
     };
     const read = (name, el) => {
-      if (!el) return null;
+      if (!el) {
+        return requiredNames.includes(name)
+          ? { name, missing: true, text: 'Élément attendu absent', color: '', background: '', border: null, fontSize: '', weight: '', inlineBackground: null, inlineColor: null }
+          : null;
+      }
       const cs = getComputedStyle(el);
       return {
         name,
@@ -325,12 +329,16 @@ async function measureM8(page) {
       ['erreur modèle formulaire', byText('[role="alert"]', 'Impossible de charger le modèle')],
     ];
     return colors.map(([name, el]) => read(name, el)).filter(Boolean);
-  });
+  }, required);
 }
 
 function analyzeM8(samples) {
   const rows = [];
   for (const sample of samples) {
+    if (sample.missing) {
+      rows.push({ name: sample.name, text: sample.text, fontSize: '—', fg: '—', bg: '—', ratio: '—', minimum: null, pass: false, missing: true });
+      continue;
+    }
     const fg = parseRgb(sample.color);
     const bg = parseRgb(sample.background);
     if (fg && bg) {
@@ -419,9 +427,9 @@ async function seedMasters(apiPort) {
   }
 }
 
-async function captureMasters(page, file, m8) {
+async function captureMasters(page, file, m8, required = []) {
   await captureScreen(page, file);
-  m8[file] = analyzeM8(await measureM8(page));
+  m8[file] = analyzeM8(await measureM8(page, required));
 }
 
 /** Verifies that the editable grid can be reached and moved through with the keyboard alone. */
@@ -514,7 +522,9 @@ async function runFlow(page, apiPort, scheme, width) {
 
   await page.getByRole('button', { name: /Conflits globaux/ }).click();
   await page.waitForTimeout(400);
-  await captureMasters(page, `${suffix}-08b-masters-conflicts-empty.png`, m8);
+  await captureMasters(page, `${suffix}-08b-masters-conflicts-empty.png`, m8, [
+    'carte résumé erreur', 'carte résumé avertissement', 'carte résumé info', 'état vide aucun conflit',
+  ]);
 
   await seedMasters(apiPort);
   await page.reload({ waitUntil: 'networkidle' });
@@ -522,22 +532,32 @@ async function runFlow(page, apiPort, scheme, width) {
   await page.waitForTimeout(500);
   await page.getByRole('button', { name: /Éditeur de programme/ }).click();
   await page.locator('table.grid').first().waitFor({ state: 'visible' });
-  await captureMasters(page, `${suffix}-08c-masters-editor-populated.png`, m8);
+  await captureMasters(page, `${suffix}-08c-masters-editor-populated.png`, m8, [
+    'badge salle à rechercher', 'programme actif', 'cellule couleur importée', 'avertissement éditeur',
+  ]);
 
   // Selected cell: keyboard-only movement inside the editable grid.
   const keyboard = await checkGridKeyboard(page);
-  await captureMasters(page, `${suffix}-08d-masters-editor-selected.png`, m8);
+  await captureMasters(page, `${suffix}-08d-masters-editor-selected.png`, m8, [
+    'badge salle à rechercher', 'programme actif', 'cellule grille focus', 'cellule grille sélectionnée', 'cellule couleur importée',
+  ]);
 
   // Conflict modal with diagnostics, room suggestions and free slots.
   await page.getByRole('button', { name: /Chiffre et codage/ }).first().click();
   await page.getByRole('dialog', { name: 'Modifier la séance' }).waitFor({ state: 'visible' });
   await page.waitForTimeout(600);
-  await captureMasters(page, `${suffix}-08e-masters-modal-conflict.png`, m8);
+  await captureMasters(page, `${suffix}-08e-masters-modal-conflict.png`, m8, [
+    'cellule couleur importée', 'boite salles libres', 'boite créneaux alternatifs',
+  ]);
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: /Conflits globaux/ }).click();
   await page.waitForTimeout(400);
-  await captureMasters(page, `${suffix}-08f-masters-conflicts-populated.png`, m8);
+  await captureMasters(page, `${suffix}-08f-masters-conflicts-populated.png`, m8, [
+    'badge erreur', 'badge attention', 'badge info', 'badge salle à rechercher',
+    'carte résumé erreur', 'carte résumé avertissement', 'carte résumé info',
+    'liste conflit avertissement', 'liste conflit info',
+  ]);
 
   // Error state: force the form-settings request to fail while keeping the previous content visible.
   await page.route('**/api/settings/masters-form', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"Modèle indisponible"}' }));
@@ -546,7 +566,9 @@ async function runFlow(page, apiPort, scheme, width) {
   await page.getByRole('button', { name: /Éditeur de programme/ }).click();
   await page.locator('summary').filter({ hasText: 'Modèle du formulaire' }).click();
   await page.waitForTimeout(400);
-  await captureMasters(page, `${suffix}-08g-masters-error.png`, m8);
+  await captureMasters(page, `${suffix}-08g-masters-error.png`, m8, [
+    'cellule couleur importée', 'erreur modèle formulaire',
+  ]);
   await page.unroute('**/api/settings/masters-form');
 
   // 09 backups
@@ -692,6 +714,11 @@ async function main() {
     console.log(`Before/after composites: ${compareDir} (${count} images)`);
   }
   await browser.close();
+
+  const missing = contrastReports.flatMap((report) => Object.entries(report.m8).flatMap(([screen, rows]) =>
+    rows.filter((row) => row.missing).map((row) => `${report.width}-${report.scheme} ${screen}: ${row.name}`),
+  ));
+  if (missing.length) throw new Error(`Missing required M8 surfaces:\n${missing.join('\n')}`);
 }
 
 try {

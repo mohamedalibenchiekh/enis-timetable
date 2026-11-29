@@ -1,16 +1,17 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { Conflict, ConflictSeverity, ProgramSlot, SavedProgram, SlotLabel } from '@/lib/api';
+import { StatusIcon, StatusIconName } from './StatusIcon';
 
 const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 const STANDARD_SLOTS = ['08:30 - 10:00', '10:15 - 11:45', 'Pause (12:00 - 13:00)', '13:00 - 14:30', '14:45 - 16:15', '16:30 - 18:00'];
 const FRIDAY_SLOTS = ['08:30 - 10:00', '10:15 - 11:45', 'Pause (12:00 - 14:00)', '14:00 - 15:30', '15:45 - 17:15', '17:30 - 19:00'];
 
-const SEVERITY = {
-  error: { icon: '⛔', label: 'Erreur', surface: 'surface-danger' },
-  warning: { icon: '⚠', label: 'Attention', surface: 'surface-warning' },
-  info: { icon: 'ℹ', label: 'Info', surface: 'surface-info' },
-} as const;
+const SEVERITY: Record<ConflictSeverity, { icon: StatusIconName; label: string; surface: string }> = {
+  error: { icon: 'error', label: 'Erreur', surface: 'surface-danger' },
+  warning: { icon: 'warning', label: 'Attention', surface: 'surface-warning' },
+  info: { icon: 'info', label: 'Info', surface: 'surface-info' },
+};
 
 function getSlotLabel(
   day: number,
@@ -65,7 +66,7 @@ export function GlobalConflictsPanel({
 
   const severityBadge = (sev: ConflictSeverity) => {
     const { icon, label, surface } = SEVERITY[sev];
-    return <span className={`tag ${surface}`}>{icon} {label}</span>;
+    return <span className={`tag ${surface}`}><StatusIcon name={icon} /> {label}</span>;
   };
 
   const typeLabel = (type: Conflict['type']) => {
@@ -105,15 +106,15 @@ export function GlobalConflictsPanel({
       {/* Summary cards — the icon states the result, the surface only reinforces it */}
       <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', margin: '1rem 0' }}>
         <div className={`conflict-summary ${counts.err ? 'surface-danger' : 'surface-success'}`}>
-          <strong>{counts.err ? '⛔' : '✓'} {counts.err}</strong>
+          <strong><StatusIcon name={counts.err ? 'error' : 'success'} /> {counts.err}</strong>
           <div className="small">Double réservations (salle / enseignant)</div>
         </div>
         <div className={`conflict-summary ${counts.warn ? 'surface-warning' : 'surface-neutral'}`}>
-          <strong>{counts.warn ? '⚠' : '✓'} {counts.warn}</strong>
+          <strong><StatusIcon name={counts.warn ? 'warning' : 'success'} /> {counts.warn}</strong>
           <div className="small">Séances sans salle</div>
         </div>
         <div className="conflict-summary surface-info">
-          <strong>ℹ {counts.info}</strong>
+          <strong><StatusIcon name="info" /> {counts.info}</strong>
           <div className="small">À rechercher / Hors FET</div>
         </div>
       </div>
@@ -154,7 +155,7 @@ export function GlobalConflictsPanel({
       {/* Conflict list */}
       {filtered.length === 0 ? (
         <div className="conflict-empty surface-success">
-          <strong>✓ Aucun conflit correspondant</strong>
+          <strong><StatusIcon name="success" /> Aucun conflit correspondant</strong>
           <p className="small">Tous les créneaux et affectations de salles sont cohérents.</p>
         </div>
       ) : (

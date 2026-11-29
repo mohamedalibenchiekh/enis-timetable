@@ -54,9 +54,15 @@ describe('M8 states in the three program panels', () => {
       <GlobalConflictsPanel conflicts={conflicts} programs={[program]} onRefresh={() => undefined} />,
     );
 
-    expect(screen.getByText(/⛔ Erreur/u).className).toContain('surface-danger');
-    expect(screen.getByText(/⚠ Attention/u).className).toContain('surface-warning');
-    expect(screen.getByText(/ℹ Info/u).className).toContain('surface-info');
+    const errorBadge = screen.getByText('Erreur', { exact: true });
+    const warningBadge = screen.getByText('Attention', { exact: true });
+    const infoBadge = screen.getByText('Info', { exact: true });
+    expect(errorBadge.closest('.tag')?.className).toContain('surface-danger');
+    expect(errorBadge.querySelector('.status-icon--error')).not.toBeNull();
+    expect(warningBadge.closest('.tag')?.className).toContain('surface-warning');
+    expect(warningBadge.querySelector('.status-icon--warning')).not.toBeNull();
+    expect(infoBadge.closest('.tag')?.className).toContain('surface-info');
+    expect(infoBadge.querySelector('.status-icon--info')).not.toBeNull();
     expect(container.querySelectorAll('.conflict-summary.surface-danger')).toHaveLength(1);
     expect(container.querySelectorAll('.conflict-summary.surface-warning')).toHaveLength(1);
     expect(container.querySelectorAll('.conflict-summary.surface-info')).toHaveLength(1);
@@ -70,7 +76,8 @@ describe('M8 states in the three program panels', () => {
     const { container } = render(<GlobalConflictsPanel conflicts={[]} programs={[program]} />);
     const empty = container.querySelector('.conflict-empty');
     expect(empty?.className).toContain('surface-success');
-    expect(empty?.textContent).toContain('✓ Aucun conflit correspondant');
+    expect(empty?.textContent).toContain('Aucun conflit correspondant');
+    expect(empty?.querySelector('.status-icon--success')).not.toBeNull();
   });
 
   it('keeps imported cell colours and gives their text an automatic readable token', async () => {
@@ -83,10 +90,11 @@ describe('M8 states in the three program panels', () => {
     expect((imported as HTMLElement).style.background).toBe('rgb(180, 198, 231)');
     expect((imported as HTMLElement).style.color).toBe('var(--cell-ink-light)');
     expect(imported.className).toContain('grid-session--conflict');
-    expect(imported.textContent).toContain('⛔ 1');
+    expect(imported.querySelector('.status-icon--error')).not.toBeNull();
 
     const unassigned = container.querySelector('.grid-session-room--warning');
-    expect(unassigned?.textContent).toContain('⚠ Salle à rechercher');
+    expect(unassigned?.textContent).toContain('Salle à rechercher');
+    expect(unassigned?.querySelector('.status-icon--warning')).not.toBeNull();
 
     await waitFor(() => expect(container.querySelectorAll('td[tabindex]')).toHaveLength(36));
   });
@@ -117,7 +125,41 @@ describe('M8 states in the three program panels', () => {
     fireEvent.change(input, { target: { files: [new File(['docx'], 'master.docx')] } });
     fireEvent.click(screen.getByRole('button', { name: 'Analyser les fichiers' }));
     const warningText = await screen.findByText('Dates différentes détectées entre les fichiers');
-    expect(warningText.closest('li')?.textContent).toContain('⚠');
+    expect(warningText.closest('li')?.querySelector('.status-icon--warning')).not.toBeNull();
     expect(container.querySelector('ul.warning-list')).not.toBeNull();
+  });
+
+  it('marks unassigned review rooms with a warning icon and keeps review actions readable', async () => {
+    const analysis: ProgramAnalysis = {
+      ...program,
+      warnings: [],
+      sessions: [
+        { ...program.sessions[0], teachers: ['M. Benali'], room: 'A01', color: '2F5597' },
+        { ...program.sessions[1], roomUnassigned: true, color: 'FFE699' },
+        { ...program.sessions[0], day: 2, slot: 2, title: 'Algorithmique', teachers: ['Mme Slim'], room: 'B02', color: 'FFE699' },
+      ],
+    };
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/programs/analyze') return response([analysis]);
+      return response([]);
+    }));
+    const { container } = render(<ProgramsPanel />);
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(input, { target: { files: [new File(['docx'], 'master.docx')] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Analyser les fichiers' }));
+
+    const roomBadge = await screen.findByText('Salle à rechercher', { exact: true });
+    expect(roomBadge.closest('.tag')?.className).toContain('surface-warning');
+    expect(roomBadge.querySelector('.status-icon--warning')).not.toBeNull();
+
+    const confirmName = screen.getAllByRole('button', { name: 'Confirmer ce nom' });
+    const confirmRoom = screen.getAllByRole('button', { name: 'Confirmer cette salle' });
+    const actions = [...confirmName, ...confirmRoom];
+    expect(actions.length).toBeGreaterThanOrEqual(4);
+    for (const action of actions) expect(action.className).toContain('review-action');
+    const colors = actions.map((action) => (action as HTMLElement).style.color);
+    expect(colors).toContain('var(--cell-ink-dark)');
+    expect(colors).toContain('var(--cell-ink-light)');
   });
 });

@@ -763,6 +763,18 @@ table.grid {
 .tag.surface-danger,
 .tag.surface-selected,
 .tag.surface-conflict { border-radius: 99px; }
+.status-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.12em;
+  flex: 0 0 auto;
+}
+.review-action {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 600;
+}
 
 .conflict-summary {
   padding: 0.75rem 1.25rem;

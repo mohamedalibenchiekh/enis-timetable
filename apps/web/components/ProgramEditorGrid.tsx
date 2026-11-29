@@ -9,6 +9,7 @@ import {
   SessionSuggestions,
   Timetable,
 } from '@/lib/api';
+import { StatusIcon, StatusIconName } from './StatusIcon';
 
 const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 const SLOTS = [
@@ -392,8 +393,7 @@ export function ProgramEditorGrid({
 
     const hasError = sessionConflicts.some((c) => c.severity === 'error');
     const hasWarn = sessionConflicts.some((c) => c.severity === 'warning');
-    const severity = hasError ? 'error' : hasWarn ? 'warning' : 'info';
-    const icon = hasError ? '⛔' : hasWarn ? '⚠' : 'ℹ';
+    const severity: StatusIconName = hasError ? 'error' : hasWarn ? 'warning' : 'info';
 
     return (
       <span
@@ -401,7 +401,7 @@ export function ProgramEditorGrid({
         title={sessionConflicts.map((c) => c.message).join('\n')}
         style={{ fontSize: '11px', padding: '1px 6px', margin: 0, fontWeight: 700 }}
       >
-        {icon} {sessionConflicts.length}
+        <StatusIcon name={severity} /> {sessionConflicts.length}
       </span>
     );
   };
@@ -444,8 +444,8 @@ export function ProgramEditorGrid({
       </div>
 
       {/* Status Messages */}
-      {error && <p className="status-message surface-danger" role="alert">⛔ {error}</p>}
-      {success && <p className="status-message surface-success">✓ {success}</p>}
+      {error && <p className="status-message surface-danger" role="alert"><StatusIcon name="error" /> {error}</p>}
+      {success && <p className="status-message surface-success"><StatusIcon name="success" /> {success}</p>}
 
       {/* Revision History Dropdown */}
       {showRevisions && (
@@ -473,7 +473,7 @@ export function ProgramEditorGrid({
                 >
                   <div>
                     <strong>Révision {rev.revision}</strong>
-                    {rev.revision === program.revision && <span className="tag surface-success" style={{ marginLeft: '0.5rem' }}>✓ Actuelle</span>}
+                    {rev.revision === program.revision && <span className="tag surface-success" style={{ marginLeft: '0.5rem' }}><StatusIcon name="success" /> Actuelle</span>}
                     <div className="small muted">
                       {rev.description || 'Modification de l’emploi du temps'} · {new Date(rev.createdAt).toLocaleString('fr-FR')}
                     </div>
@@ -595,11 +595,11 @@ export function ProgramEditorGrid({
                                 <span
                                   className={`grid-session-room tag ${isUnassigned ? 'grid-session-room--warning surface-warning' : 'surface-neutral'}`}
                                 >
-                                  {isUnassigned ? `⚠ ${roomLabel}` : roomLabel}
+                                  {isUnassigned && <StatusIcon name="warning" />} {roomLabel}
                                 </span>
                                 {session.customTime && (
                                   <span className="small muted" style={{ fontSize: '10px' }}>
-                                    ⏱ {session.customTime}
+                                    <StatusIcon name="clock" /> {session.customTime}
                                   </span>
                                 )}
                               </div>
@@ -659,8 +659,8 @@ export function ProgramEditorGrid({
                   {DAYS[sessionDraft.day ?? 0]} · Créneau {(sessionDraft.slot ?? 0) + 1} ({SLOTS[sessionDraft.slot ?? 0]?.label})
                 </p>
               </div>
-              <button className="link" onClick={closeModal} style={{ fontSize: '18px', fontWeight: 'bold' }}>
-                ✕
+              <button className="link" onClick={closeModal} style={{ fontSize: '18px', fontWeight: 'bold' }} aria-label="Fermer">
+                <StatusIcon name="close" />
               </button>
             </div>
 
@@ -668,7 +668,7 @@ export function ProgramEditorGrid({
             {activeSessionConflicts.length > 0 && (
               <div className="grid-message surface-danger" role="alert">
                 <strong>
-                  ⚠ {activeSessionConflicts.length} conflit(s) détecté(s) pour cette séance :
+                  <StatusIcon name="warning" /> {activeSessionConflicts.length} conflit(s) détecté(s) pour cette séance :
                 </strong>
                 <ul>
                   {activeSessionConflicts.map((c) => (
@@ -721,7 +721,7 @@ export function ProgramEditorGrid({
             {suggestions?.freeSlots && suggestions.freeSlots.length > 0 && (
               <div className="grid-message surface-success">
                 <strong>
-                  ✓ Créneaux alternatifs libres (sans conflit de salle ni d’enseignant)
+                  <StatusIcon name="success" /> Créneaux alternatifs libres (sans conflit de salle ni d’enseignant)
                 </strong>
                 <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
                   {suggestions.freeSlots.slice(0, 10).map((fs) => (
