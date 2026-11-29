@@ -67,7 +67,7 @@ FET peut produire des exports sous plusieurs formats pris en charge par l’appl
 3. Vérifiez les étiquettes de format et de type affichées devant chaque nom de fichier. **[Type ?]** signifie que l’application ne reconnaît pas le type dans le nom.
 4. Vous pouvez utiliser le bouton **[Analyser les fichiers]** pour obtenir un rapport détaillé des séances détectées, de la qualité d’extraction et de la cohérence des dates avant importation.
 5. Si des avertissements non bloquants apparaissent, vous pouvez confirmer via **[Importer avec avertissements]**, ou revenir aux fichiers avec **[Modifier les fichiers]**. En cas d’incohérence entre les dates de génération des fichiers, vous devez d'abord cocher la case **[Ils correspondent à la même version (confirmer l’import groupé)]** pour débloquer l’importation.
-6. Si vous créez un nouvel emploi du temps, vous pouvez saisir un nom dans **[Nom (facultatif) — ex. S1 2026-2027]**.
+6. Si vous créez un nouvel emploi du temps, vous pouvez saisir un nom dans **[Nom (facultatif)]** ; un exemple (S1 2026-2027) est affiché sous le champ.
 7. Sélectionnez **[Importer]**.
 
 **Résultat attendu :** l’emploi du temps apparaît dans la liste et son aperçu s’ouvre. Les types et origines des fichiers reçus sont indiqués sous son nom.

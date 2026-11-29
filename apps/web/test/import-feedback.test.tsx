@@ -1,0 +1,239 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { ImportPanel } from '../components/ImportPanel';
+import { ImportReport } from '../lib/api';
+
+const response = (body: unknown, ok = true) => ({ ok, statusText: ok ? 'OK' : 'Erreur', json: async () => body });
+
+const okReport: ImportReport = {
+  canImport: true,
+  hasErrors: false,
+  hasWarnings: true,
+  files: [{
+    fileName: 'FET_rooms_test.html',
+    origin: 'html',
+    detectedKind: 'rooms',
+    confidence: 1,
+    sessionsCount: 12,
+    ownersCount: 4,
+    warnings: ['Salle sans enseignant'],
+    errors: [],
+    issues: [],
+  }],
+  dateMismatch: { isMismatch: false, dates: [], details: [] },
+  crossCheck: { hasRooms: true, hasTeachers: true, hasGroups: false, roomsSessions: 12, teachersSessions: 12, groupsSessions: 0, discrepancies: ['Une salle manquante'] },
+  summary: { totalSessions: 12, distinctRooms: 4, distinctTeachers: 3, distinctGroups: 2, originKind: 'html' },
+};
+
+const blockedReport: ImportReport = {
+  ...okReport,
+  canImport: false,
+  hasErrors: true,
+  blockingMessage: 'Deux fichiers sont incompatibles.',
+};
+
+function mockFetch(options: {
+  report?: ImportReport;
+  versions?: unknown[] | null;
+  upload?: () => Promise<unknown>;
+  analyze?: () => Promise<unknown>;
+} = {}) {
+  const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    if (url.includes('/api/timetables/analyze')) return response(options.analyze ? await options.analyze() : options.report ?? okReport);
+    if (url === '/api/timetables' && init?.method === 'POST') return response(options.upload ? await options.upload() : { id: 't1' });
+    if (url === '/api/timetables') {
+      if (options.versions === null) return response({ message: 'Indisponible' }, false);
+      return response(options.versions ?? []);
+    }
+    return response([]);
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+function addFile(file: File = new File(['<html/>'], 'FET_rooms_test.html', { type: 'text/html' })) {
+  fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+}
+
+async function showReport(report: ImportReport = okReport) {
+  mockFetch({ report });
+  render(<ImportPanel onDone={vi.fn()} />);
+  addFile();
+  fireEvent.click(screen.getByRole('button', { name: /Analyser les fichiers/ }));
+  await screen.findByRole('heading', { name: /Rapport d.analyse avant importation/ });
+}
+
+function axeStyleChecks(container: HTMLElement) {
+  const ids = Array.from(container.querySelectorAll('[id]')).map((el) => el.id);
+  expect(new Set(ids).size, 'duplicate ids').toBe(ids.length);
+  for (const input of container.querySelectorAll('input:not([type="hidden"]):not([type="file"])')) {
+    const label = document.querySelector(`label[for="${input.id}"]`) ?? input.closest('label');
+    expect(label, `input without label: ${input.outerHTML}`).not.toBeNull();
+  }
+  for (const button of container.querySelectorAll('button')) {
+    expect(button.textContent?.trim() || button.getAttribute('aria-label'), 'button without accessible name').toBeTruthy();
+  }
+  for (const el of container.querySelectorAll('[aria-describedby]')) {
+    for (const id of (el.getAttribute('aria-describedby') ?? '').split(/\s+/)) {
+      expect(document.getElementById(id), `missing describedby target ${id}`).not.toBeNull();
+    }
+  }
+}
+
+async function tabUntil(predicate: () => boolean, max = 20) {
+  for (let i = 0; i < max; i += 1) {
+    if (predicate()) return true;
+    await userEvent.tab();
+  }
+  return predicate();
+}
+
+describe('H5 — accessible name field', () => {
+  it('has a visible label and links the example as help text', async () => {
+    mockFetch();
+    const view = render(<ImportPanel onDone={vi.fn()} />);
+    const input = await screen.findByLabelText('Nom (facultatif)');
+    expect(input.id).toBe('import-name');
+    expect(input.getAttribute('placeholder')).not.toContain('Nom');
+    const help = document.getElementById(input.getAttribute('aria-describedby') ?? '');
+    expect(help?.textContent).toContain('S1 2026-2027');
+    expect(input.getAttribute('name')).toBe('name');
+    axeStyleChecks(view.container);
+  });
+
+  it('keeps the example visible while the user types', async () => {
+    mockFetch();
+    render(<ImportPanel onDone={vi.fn()} />);
+    const input = await screen.findByLabelText('Nom (facultatif)');
+    fireEvent.change(input, { target: { value: 'S1 2026-2027' } });
+    expect((screen.getByText(/S1 2026-2027/) as HTMLElement).hidden).toBe(false);
+  });
+});
+
+describe('M3 — asynchronous feedback', () => {
+  it('announces progress and analysis success in a polite status region', async () => {
+    let finish!: (value: unknown) => void;
+    const pending = new Promise((resolve) => { finish = resolve; });
+    const fetchMock = mockFetch({ analyze: () => pending });
+    render(<ImportPanel onDone={vi.fn()} />);
+    addFile();
+
+    const status = screen.getByRole('status');
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    expect(status.getAttribute('aria-atomic')).toBe('true');
+    expect(status.textContent?.trim()).not.toBe('');
+
+    fireEvent.click(screen.getByRole('button', { name: /Analyser les fichiers/ }));
+    expect(status.textContent).toContain('Analyse en cours…');
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+
+    finish(okReport);
+    await waitFor(() => expect(status.textContent).toContain('Analyse terminée'));
+    expect(status.isConnected).toBe(true);
+  });
+
+  it('uses an alert region for blocking errors and keeps its space reserved', async () => {
+    mockFetch({ versions: null });
+    render(<ImportPanel onDone={vi.fn()} />);
+    const alertSlot = screen.getByRole('alert');
+    expect(alertSlot.getAttribute('aria-live')).toBe('assertive');
+    expect(alertSlot.getAttribute('style')).toContain('min-height');
+    await waitFor(() => expect(alertSlot.textContent).toContain('Impossible de charger les versions'));
+  });
+
+  it('announces an import failure without losing the entered values', async () => {
+    mockFetch({ upload: async () => { throw new Error('Import refusé'); } });
+    render(<ImportPanel onDone={vi.fn()} />);
+    const input = await screen.findByLabelText('Nom (facultatif)');
+    fireEvent.change(input, { target: { value: 'S1 2026-2027' } });
+    addFile();
+    fireEvent.click(screen.getByRole('button', { name: 'Importer' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Import refusé'));
+    expect((input as HTMLInputElement).value).toBe('S1 2026-2027');
+  });
+
+  it('announces a blocking report as an alert', async () => {
+    mockFetch({ report: blockedReport });
+    render(<ImportPanel onDone={vi.fn()} />);
+    addFile();
+    fireEvent.click(screen.getByRole('button', { name: /Analyser les fichiers/ }));
+    await screen.findByRole('heading', { name: /Rapport d.analyse avant importation/ });
+    const blocking = screen.getByText('Import impossible').closest('[role="alert"]');
+    expect(blocking?.textContent).toContain('Deux fichiers sont incompatibles.');
+  });
+});
+
+describe('H2 and M7 — report semantics', () => {
+  it('uses token classes with icons and text instead of ghost colour classes', async () => {
+    await showReport({
+      ...okReport,
+      files: [{ ...okReport.files[0], errors: ['Salle introuvable'] }],
+    });
+    expect(document.querySelector('.text-amber-700, .text-red-700')).toBeNull();
+    const warnings = document.querySelectorAll('.text-warning');
+    const dangers = document.querySelectorAll('.text-danger');
+    expect(warnings.length).toBeGreaterThan(0);
+    expect(dangers.length).toBeGreaterThan(0);
+    for (const el of [...warnings, ...dangers]) {
+      expect(el.textContent?.trim()).not.toBe('');
+      expect(el.querySelector('svg[aria-hidden="true"]'), `icon for ${el.textContent}`).not.toBeNull();
+    }
+    expect(document.querySelectorAll('.stat-tile')).toHaveLength(4);
+    axeStyleChecks(document.body);
+  });
+
+  it('keeps the date mismatch warning readable with an icon and a text label', async () => {
+    await showReport({
+      ...okReport,
+      dateMismatch: { isMismatch: true, dates: ['2026-11-01', '2026-11-02'], details: ['Deux dates'] },
+    });
+    const heading = screen.getByRole('heading', { name: /Dates différentes détectées/ });
+    expect(heading.className).toContain('text-warning');
+    expect(heading.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    const checkbox = screen.getByRole('checkbox', { name: /Ils correspondent à la même version/ });
+    expect(checkbox).not.toBeNull();
+  });
+});
+
+describe('keyboard-only pass', () => {
+  it('reaches the name field, analyzes with Enter, toggles with Space and keeps focus on Escape', async () => {
+    const user = userEvent.setup();
+    mockFetch({
+      report: {
+        ...okReport,
+        dateMismatch: { isMismatch: true, dates: ['2026-11-01', '2026-11-02'], details: [] },
+      },
+    });
+    render(<ImportPanel onDone={vi.fn()} />);
+    const input = await screen.findByLabelText('Nom (facultatif)');
+    expect(await tabUntil(() => document.activeElement === input)).toBe(true);
+    await user.keyboard('S1 2026-2027');
+    expect((input as HTMLInputElement).value).toBe('S1 2026-2027');
+
+    await user.tab({ shift: true });
+    const drop = document.querySelector('.drop');
+    expect(drop?.getAttribute('role')).toBe('button');
+    const click = vi.spyOn(document.querySelector('input[type="file"]') as HTMLInputElement, 'click');
+    await user.keyboard('{Enter}');
+    expect(click).toHaveBeenCalled();
+    await user.keyboard(' ');
+    expect(click).toHaveBeenCalledTimes(2);
+
+    const analyze = screen.getByRole('button', { name: /Analyser les fichiers/ });
+    expect((analyze as HTMLButtonElement).disabled).toBe(true);
+    addFile();
+    expect((analyze as HTMLButtonElement).disabled).toBe(false);
+    expect(await tabUntil(() => document.activeElement === analyze)).toBe(true);
+    await user.keyboard('{Enter}');
+    await screen.findByRole('heading', { name: /Rapport d.analyse avant importation/ });
+
+    const checkbox = await screen.findByRole('checkbox', { name: /Ils correspondent à la même version/ });
+    expect(await tabUntil(() => document.activeElement === checkbox)).toBe(true);
+    await user.keyboard(' ');
+    expect((checkbox as HTMLInputElement).checked).toBe(true);
+    await user.keyboard('{Escape}');
+    expect(document.activeElement).toBe(checkbox);
+  });
+});
