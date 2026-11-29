@@ -10,6 +10,7 @@ import { buildApplicationMenu } from './menu';
 import { createUpdater } from './updater';
 import { showMessageBoxWithOptionalParent } from './window-dialog';
 import { StartupLogger } from './logger';
+import { resolveUnder } from './safe-path';
 import { classifyStartupError } from './error-classifier';
 import { parseChangelog, entriesBetween, findEntry } from './changelog/parse';
 import { decideShowChangelog, readLastSeenVersion, writeLastSeenVersion } from './changelog/seen';
@@ -59,8 +60,8 @@ function ensureConfigFile() {
 
 function appIconPath(name: 'icon.png' | 'icon-small.png') {
   return app.isPackaged
-    ? path.join(process.resourcesPath, name)
-    : path.join(__dirname, '..', 'build', name);
+    ? resolveUnder(process.resourcesPath, name)
+    : resolveUnder(path.dirname(__dirname), 'build', name);
 }
 
 function logUpdate(message: string) {

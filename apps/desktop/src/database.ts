@@ -1,7 +1,7 @@
 import { randomBytes } from 'crypto';
 import * as fs from 'fs';
-import * as path from 'path';
 import { spawnSync } from 'child_process';
+import { resolveUnder } from './safe-path';
 import { inspectAndCleanPostmasterPid, ProcessInspector, SystemProcessInspector } from './pid-manager';
 
 export const EMBEDDED_POSTGRES_VERSION = 17;
@@ -25,7 +25,7 @@ export class DatabaseVersionFileCorruptError extends Error {
  * Throws DatabaseVersionMismatchError if an incompatible PG_VERSION is detected.
  */
 export function assertEmbeddedDatabaseVersion(dir: string): void {
-  const versionFile = path.join(dir, 'pgdata', 'PG_VERSION');
+  const versionFile = resolveUnder(dir, 'pgdata', 'PG_VERSION');
   if (!fs.existsSync(versionFile)) return; // Fresh install or not yet initialized
   const content = fs.readFileSync(versionFile, 'utf8').trim();
   if (!/^\d+(?:\.\d+)?$/.test(content)) {
@@ -164,7 +164,7 @@ export async function startEmbeddedPostgres(
   const { default: EmbeddedPostgres } = await importEsm('embedded-postgres');
   fs.mkdirSync(dir, { recursive: true });
 
-  const metaFile = path.join(dir, 'pg.json');
+  const metaFile = resolveUnder(dir, 'pg.json');
   let meta: { password: string } | null = null;
   try { meta = JSON.parse(fs.readFileSync(metaFile, 'utf8')); } catch { /* first run */ }
   if (!meta?.password) {
@@ -172,8 +172,8 @@ export async function startEmbeddedPostgres(
     fs.writeFileSync(metaFile, JSON.stringify(meta));
   }
 
-  const dataDir = path.join(dir, 'pgdata');
-  const initialised = fs.existsSync(path.join(dataDir, 'PG_VERSION'));
+  const dataDir = resolveUnder(dir, 'pgdata');
+  const initialised = fs.existsSync(resolveUnder(dataDir, 'PG_VERSION'));
 
   // Clean stale lock or residual process if any
   const inspector = options.inspector ?? new SystemProcessInspector();

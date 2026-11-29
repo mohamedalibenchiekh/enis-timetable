@@ -1,5 +1,5 @@
 import * as fs from 'fs';
-import * as path from 'path';
+import { resolveUnder } from './safe-path';
 
 export interface StartupLogEntry {
   step: string;
@@ -33,7 +33,7 @@ export function rotateLogs(logDir: string, maxFiles = 5): void {
     const logFiles = fs.readdirSync(logDir)
       .filter((file) => /^startup(-[0-9A-Za-z_-]+)?\.log$/i.test(file))
       .map((file) => {
-        const fullPath = path.join(logDir, file);
+        const fullPath = resolveUnder(logDir, file);
         return { fullPath, mtime: fs.statSync(fullPath).mtimeMs };
       })
       .sort((a, b) => b.mtime - a.mtime);
@@ -58,7 +58,7 @@ export class StartupLogger {
   constructor(private logDir: string) {
     rotateLogs(logDir, 5);
     const dateStr = new Date().toISOString().replace(/[-:.]/g, '').slice(0, 15);
-    this.logPath = path.join(logDir, `startup-${dateStr}.log`);
+    this.logPath = resolveUnder(logDir, `startup-${dateStr}.log`);
     this.log('INIT', 'Démarrage du journaliseur de démarrage');
   }
 
