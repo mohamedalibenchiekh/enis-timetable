@@ -151,6 +151,8 @@ describe('API integration (PostgreSQL)', () => {
     await request(app!.getHttpServer()).post(`/api/timetables/${timetable.id}/export-to-folder`).send({ dir: 'relative-folder' }).expect(400);
     const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'enis-export-test-'));
     try {
+      const dirWithParentSegment = `${directory}${path.sep}..${path.sep}${path.basename(directory)}`;
+      await request(app!.getHttpServer()).post(`/api/timetables/${timetable.id}/export-to-folder`).send({ dir: dirWithParentSegment }).expect(400);
       const response = await request(app!.getHttpServer()).post(`/api/timetables/${timetable.id}/export-to-folder`).send({ dir: directory }).expect(201);
       expect(response.body.files).toHaveLength(6);
       expect(fs.readdirSync(directory).sort()).toEqual(['Jeudi.docx', 'Lundi.docx', 'Mardi.docx', 'Mercredi.docx', 'Samedi.docx', 'Vendredi.docx']);

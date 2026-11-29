@@ -22,6 +22,7 @@ et ce projet adhère au [Versionnement sémantique](https://semver.org/lang/fr/)
 - L’interface utilise désormais des couleurs et un anneau de focus plus lisibles en modes clair et sombre, avec des textes et contrôles plus faciles à lire.
 - La liste des emplois du temps et l’aperçu quotidien s’utilisent au clavier, avec un lien pour aller directement au contenu.
 - Les exemples de code et les recommandations des compétences UI/UX intégrées ont été corrigés ; une vérification automatique contrôle désormais la cohérence de ces données.
+- L’enregistrement des emplois du temps dans un dossier refuse désormais les chemins suspects, pour éviter d’écrire des fichiers en dehors du dossier choisi.
 
 ---
 
