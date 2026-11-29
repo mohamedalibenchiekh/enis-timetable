@@ -34,7 +34,12 @@ export default function Guide({ html, version }: { html: string; version: string
     setHeadings(items);
   }, []);
 
-  const sanitizedHtml = useMemo(() => DOMPurify.sanitize(html, { USE_PROFILES: { html: true }, ADD_ATTR: ['id'] }), [html]);
+  const sanitizedHtml = useMemo(() => DOMPurify.sanitize(html, {
+    ALLOWED_TAGS: ['a', 'blockquote', 'br', 'code', 'del', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'img', 'li', 'ol', 'p', 'pre', 'strong', 'ul'],
+    ALLOWED_ATTR: ['alt', 'class', 'href', 'id', 'src', 'title'],
+    ALLOW_DATA_ATTR: false,
+    ALLOW_ARIA_ATTR: false,
+  }), [html]);
 
   const visibleChapters = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase('fr');
