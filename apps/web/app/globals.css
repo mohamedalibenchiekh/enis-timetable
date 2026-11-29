@@ -136,6 +136,23 @@ a:hover {
   color: var(--color-primary-hover);
 }
 
+.skip-link {
+  position: absolute;
+  top: -60px;
+  left: 8px;
+  z-index: 20;
+  padding: 8px 12px;
+  border: 1px solid var(--muted);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  color: var(--accent);
+}
+
+.skip-link:focus {
+  left: 8px;
+  top: 8px;
+}
+
 :focus-visible {
   outline: var(--focus-ring-width) solid var(--color-ring);
   outline-offset: var(--focus-ring-offset);
@@ -226,6 +243,32 @@ h3 {
 }
 .tlist li.active {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.tlist li button {
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  flex-direction: column;
+  align-items: flex-start;
+  border-radius: 8px;
+}
+.tlist li button:hover,
+.tlist li button:focus-visible {
+  background: transparent;
+}
+.tlist li:focus-within {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.tlist-current {
+  color: var(--accent);
+  font-weight: 700;
+}
+.tlist button[aria-current="true"] strong {
+  font-weight: 700;
 }
 button,
 .btn {
@@ -406,6 +449,11 @@ table.grid {
 }
 .grid .roomcell {
   background: var(--c-day);
+}
+/* Screen-reader-only caption: uses theme ink so it is readable in dark mode
+   without changing any visible grid colours. */
+.gridwrap caption.visually-hidden {
+  color: var(--ink);
 }
 .foot {
   display: flex;

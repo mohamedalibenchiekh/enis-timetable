@@ -162,7 +162,7 @@ async function captureScreen(page, file) {
 }
 
 async function ensureImportView(page) {
-  const drop = page.locator('.drop').first();
+  const drop = page.locator('.drop:visible').first();
   if (await drop.isVisible().catch(() => false)) return;
   const newImport = page.getByRole('button', { name: '+ Importer' });
   if (await newImport.isVisible().catch(() => false)) {
@@ -181,12 +181,12 @@ async function runFlow(page, apiPort, scheme, width) {
   await page.goto(`http://127.0.0.1:${webPortGlobal}`, { waitUntil: 'networkidle' });
   await ensureImportView(page);
 
-  const drop = page.locator('.drop').first();
+  const drop = page.locator('.drop:visible').first();
   await drop.waitFor({ state: 'visible', timeout: 30000 });
   await captureScreen(page, `${suffix}-01-import.png`);
 
   const files = ['FET_rooms_test.html', 'FET_teachers_test.html', 'FET_groups_test.html'].map((n) => path.join(fixtureDir, n));
-  await page.locator('input[type=file]').first().setInputFiles(files);
+  await page.locator('.drop:visible').first().locator('input[type=file]').setInputFiles(files);
   const analyzeBtn = page.getByRole('button', { name: /Analyser les fichiers/i });
   if (await analyzeBtn.isVisible().catch(() => false)) {
     await analyzeBtn.click();
@@ -219,15 +219,15 @@ async function runFlow(page, apiPort, scheme, width) {
   await captureScreen(page, `${suffix}-06-names.png`);
 
   // 07 compare populated - create second timetable
-  await page.getByRole('button', { name: 'Aperçu' }).click();
-  await page.getByRole('table').waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: 'Emploi du temps' }).click();
+  await page.locator('table.grid').first().waitFor({ state: 'visible' });
   // import v2
-  const v2files = ['FET_rooms_v2.html', 'FET_teachers_v2.html', 'FET_groups_v2.html'].map((n) => path.join(fixtureDir, n));
+  const v2files = ['FET_rooms_v2.html', 'FET_teachers_v2.html', 'FET_groups_v2.html'].map((n) => path.join(fixtureDir, 'v2', n));
   if (fs.existsSync(v2files[0])) {
     await page.getByRole('button', { name: '+ Importer' }).click();
-    await page.locator('input[type=file][accept=".html,.htm,.csv,.pdf"]').setInputFiles(v2files);
+    await page.locator('.drop:visible').first().locator('input[type=file]').setInputFiles(v2files);
     await page.getByRole('button', { name: 'Importer', exact: true }).last().click();
-    await page.getByRole('table').waitFor({ state: 'visible', timeout: 30000 });
+    await page.locator('table.grid').first().waitFor({ state: 'visible', timeout: 30000 });
     await page.getByRole('button', { name: 'Changements' }).click();
     await page.waitForTimeout(1200);
     await captureScreen(page, `${suffix}-07-compare-populated.png`);

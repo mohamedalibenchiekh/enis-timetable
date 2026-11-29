@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react';
 import { api, CellSession, DayGrid, ExportOptions, normalizeName, SourceKind } from '@/lib/api';
 
-export function DayPreview({ id, day, refreshKey, highlightCells, showHighlight, source, profile, options }: {
-  id: string; day: number; refreshKey: number;
+export function DayPreview({ id, day, refreshKey, timetableName, highlightCells, showHighlight, source, profile, options }: {
+  id: string; day: number; refreshKey: number; timetableName?: string;
   highlightCells?: Set<string> | null;
   showHighlight?: boolean;
   source?: SourceKind | null;
@@ -39,18 +39,19 @@ export function DayPreview({ id, day, refreshKey, highlightCells, showHighlight,
   const showTitle = opts?.showPageTitle === true;
 
   return (
-    <div className="gridwrap">
+    <div className="gridwrap" role="region" aria-label={`Aperçu du jour ${grid.dayName} — ${timetableName ?? 'emploi du temps'}`} tabIndex={0}>
       {pageGroups.map((pg, pgIndex) => (
         <div key={pg.page}>
           {pgIndex > 0 && <div className="pagebreak" aria-hidden="true"><span>— saut de page —</span></div>}
           {showTitle && pg.blocs.length > 0 && <div className="page-title">{pg.blocs.map((b) => b.title).join(' · ')}</div>}
           <table className="grid">
+            <caption className="visually-hidden">Emploi du temps du {grid.dayName} — {timetableName ?? 'sans nom'}</caption>
             {showHeader(pgIndex) && (
               <thead>
                 <tr>
-                  <th className="dayhead">{grid.dayName}</th>
+                  <th className="dayhead" scope="col">{grid.dayName}</th>
                   {grid.headers.map((h, i) => (
-                    <th key={i} className="slothead">{h.map((l, j) => <div key={j}>{l}</div>)}</th>
+                    <th key={i} className="slothead" scope="col">{h.map((l, j) => <div key={j}>{l}</div>)}</th>
                   ))}
                 </tr>
               </thead>
@@ -84,7 +85,7 @@ function FragmentRows({ title, span, rows, headers, day, highlightCells, options
       <tr><td className="bloc" colSpan={span}>{title}</td></tr>
       {rows.map((r) => (
         <tr key={r.room}>
-          <th className="roomcell" title={r.room}>{r.label}</th>
+          <th className="roomcell" scope="row" title={r.room}>{r.label}</th>
           {r.cells.map((c, i) => {
             const slotHeader = headers[i]?.join(' ') ?? '';
             const isHl = !!highlightCells?.has(`${day}|${normalizeName(r.room)}|${slotHeader}`);

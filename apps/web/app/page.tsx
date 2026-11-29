@@ -107,15 +107,22 @@ export default function Home() {
 
   return (
     <div className="app">
+      <a className="skip-link" href="#contenu">Aller au contenu</a>
       <aside className="side">
         <h1>Emplois du temps</h1>
         <button className="primary wide" onClick={() => { setImportMode('new'); setActiveTab('schedule'); }}>+ Importer</button>
         <button className="secondary wide" onClick={() => { setImportMode(null); setActiveTab('masters'); }}>Mastères</button>
         <ul className="tlist">
           {items?.map((t) => (
-            <li key={t.id} className={t.id === selId ? 'active' : ''} onClick={() => { setSelId(t.id); setImportMode(null); setStatus(''); setActiveTab('schedule'); }}>
-              <strong>{t.name}</strong>
-              <span className="muted small">{new Date(t.createdAt).toLocaleDateString('fr-FR')}</span>
+            <li key={t.id} className={t.id === selId ? 'active' : ''}>
+              <button
+                type="button"
+                aria-current={t.id === selId ? 'true' : undefined}
+                onClick={() => { setSelId(t.id); setImportMode(null); setStatus(''); setActiveTab('schedule'); }}
+              >
+                <strong>{t.id === selId && <span className="tlist-current" aria-hidden="true">▸ </span>}{t.name}</strong>
+                <span className="muted small">{new Date(t.createdAt).toLocaleDateString('fr-FR')}</span>
+              </button>
             </li>
           ))}
         </ul>
@@ -138,7 +145,7 @@ export default function Home() {
         )}
       </aside>
 
-      <main className="main">
+      <main className="main" id="contenu" tabIndex={-1}>
         {isDesktop && <UpdateBanner status={updateStatus} onInstall={installUpdate} />}
         {error && <p className="error">{error}</p>}
         <div hidden={activeTab !== 'masters'}>
@@ -198,7 +205,7 @@ export default function Home() {
                     Surligner les changements
                   </label>
                 )}
-                <DayPreview id={sel.id} day={day} refreshKey={refreshKey} highlightCells={highlightCells} showHighlight={showHighlight} source={highlightSource} profile={activeProfileId} options={profiles?.profiles.find((p) => p.id === activeProfileId)?.options ?? null} />
+                <DayPreview id={sel.id} day={day} refreshKey={refreshKey} timetableName={sel.name} highlightCells={highlightCells} showHighlight={showHighlight} source={highlightSource} profile={activeProfileId} options={profiles?.profiles.find((p) => p.id === activeProfileId)?.options ?? null} />
 
                 <div className="foot">
                   <button className="link" onClick={() => setShowOptions(!showOptions)}>{showOptions ? '▾' : '▸'} Options du document Word</button>
