@@ -1,6 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const sharp = require('sharp');
+const { createCanvas, loadImage } = require('@napi-rs/canvas');
+const { encodePalettePng } = require('./lib/palette-png.cjs');
 
 const root = path.resolve(__dirname, '..');
 const source = path.join(root, 'branding', 'icon.svg');
@@ -15,10 +16,20 @@ function ensureDirectory(directory) {
 }
 
 async function render(svg, size) {
-  return sharp(svg, { density: 288 })
-    .resize(size, size, { fit: 'contain' })
-    .png({ compressionLevel: 9, adaptiveFiltering: false, palette: false })
-    .toBuffer();
+  const image = await loadImage(Buffer.isBuffer(svg) ? svg : Buffer.from(svg));
+  const supersampled = createCanvas(size * 4, size * 4);
+  const oversampledContext = supersampled.getContext('2d');
+  const oversampledScale = Math.min(supersampled.width / image.width, supersampled.height / image.height);
+  const oversampledWidth = image.width * oversampledScale;
+  const oversampledHeight = image.height * oversampledScale;
+  oversampledContext.drawImage(image, (supersampled.width - oversampledWidth) / 2, (supersampled.height - oversampledHeight) / 2, oversampledWidth, oversampledHeight);
+
+  const canvas = createCanvas(size, size);
+  const context = canvas.getContext('2d');
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(supersampled, 0, 0, size, size);
+  return encodePalettePng(canvas);
 }
 
 function ico(pngs) {
@@ -58,7 +69,7 @@ function icns(pngs) {
   return Buffer.concat([header, ...chunks]);
 }
 
-function bmp24(raw, width, height) {
+function bmp24(rgba, width, height) {
   const rowSize = Math.ceil((width * 3) / 4) * 4;
   const pixelsSize = rowSize * height;
   const bmp = Buffer.alloc(54 + pixelsSize);
@@ -74,11 +85,11 @@ function bmp24(raw, width, height) {
   for (let y = 0; y < height; y += 1) {
     const sourceY = height - 1 - y;
     for (let x = 0; x < width; x += 1) {
-      const sourceOffset = (sourceY * width + x) * 3;
+      const sourceOffset = (sourceY * width + x) * 4;
       const targetOffset = 54 + y * rowSize + x * 3;
-      bmp[targetOffset] = raw[sourceOffset + 2];
-      bmp[targetOffset + 1] = raw[sourceOffset + 1];
-      bmp[targetOffset + 2] = raw[sourceOffset];
+      bmp[targetOffset] = rgba[sourceOffset + 2];
+      bmp[targetOffset + 1] = rgba[sourceOffset + 1];
+      bmp[targetOffset + 2] = rgba[sourceOffset];
     }
   }
   return bmp;
@@ -176,8 +187,16 @@ async function main() {
   ]));
 
   for (const name of ['installerSidebar', 'uninstallerSidebar']) {
-    const rendered = await sharp(sidebarSvg(name), { density: 288 }).resize(164, 314).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    await fs.promises.writeFile(path.join(desktop, `${name}.bmp`), bmp24(rendered.data, 164, 314));
+    const image = await loadImage(sidebarSvg(name));
+    const supersampled = createCanvas(164 * 4, 314 * 4);
+    supersampled.getContext('2d').drawImage(image, 0, 0, supersampled.width, supersampled.height);
+    const canvas = createCanvas(164, 314);
+    const context = canvas.getContext('2d');
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(supersampled, 0, 0, 164, 314);
+    const rendered = context.getImageData(0, 0, 164, 314).data;
+    await fs.promises.writeFile(path.join(desktop, `${name}.bmp`), bmp24(rendered, 164, 314));
   }
 }
 
