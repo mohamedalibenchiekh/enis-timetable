@@ -57,12 +57,10 @@ function mockApi(list: Timetable[]) {
   }));
 }
 
-/** Mirrors the CSS `:has()` demotion of the download while a form owns the screen. */
-function visiblePrimaries() {
-  const formOwnsScreen = !!document.querySelector('.names-savebar, .options:not([hidden])');
+/** DOM-only list; visual emphasis is asserted in shell-primary-browser.test.ts. */
+function primaryLabels() {
   return Array.from(document.querySelectorAll('.primary'))
     .filter((element) => !element.closest('[hidden]'))
-    .filter((element) => !(formOwnsScreen && element.closest('.titlebar')))
     .map((element) => (element.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60));
 }
 
@@ -79,19 +77,19 @@ describe('shell layout at 800 px', () => {
 
   it('gives the selected timetable a non-colour marker and a token-based ring', () => {
     expect(css).toMatch(/\.tlist li\.active\s*\{[\s\S]*?box-shadow:\s*inset 3px 0 0 var\(--color-primary\)/);
-    expect(css).toMatch(/\.tabs button\.on\s*\{[\s\S]*?background:\s*var\(--color-selected\)/);
-    expect(css).toMatch(/\.tabs button\.on\s*\{[\s\S]*?border-color:\s*var\(--color-primary\)/);
+    expect(css).toMatch(/\.shell-tabs button\.on\s*\{[\s\S]*?background:\s*var\(--color-selected\)/);
+    expect(css).toMatch(/\.shell-tabs button\.on\s*\{[\s\S]*?border-color:\s*var\(--color-primary\)/);
     expect(css).toMatch(/\.presets \.chip\.on\s*\{[\s\S]*?background:\s*var\(--color-selected\)/);
     expect(css).not.toMatch(/\.presets \.chip\.on\s*\{[\s\S]*?background:\s*var\(--accent\)/);
   });
 });
 
-describe('one primary action per shell screen', () => {
+describe('primary controls per shell screen', () => {
   it('has one primary on the empty import screen (not the sidebar import)', async () => {
     mockApi([]);
     render(<Home />);
     await screen.findByText('Importer un emploi du temps');
-    expect(visiblePrimaries()).toEqual(['Importer']);
+    expect(primaryLabels()).toEqual(['Importer']);
     expect(screen.getByRole('button', { name: '+ Importer' }).className).toContain('secondary');
   });
 
@@ -99,10 +97,14 @@ describe('one primary action per shell screen', () => {
     mockApi([timetable()]);
     render(<Home />);
     await waitFor(() => expect(screen.getByRole('link', { name: 'Télécharger le document du jour' }).className).toContain('primary'));
-    expect(visiblePrimaries()).toEqual(['Télécharger le document du jour']);
+    expect(primaryLabels()).toEqual(['Télécharger le document du jour']);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Changements' }));
-    await waitFor(() => expect(visiblePrimaries()).toEqual(['Télécharger le document du jour']));
+    const changes = screen.getByRole('button', { name: 'Changements' });
+    await userEvent.click(changes);
+    await waitFor(() => expect(changes.getAttribute('aria-pressed')).toBe('true'));
+    expect(changes.className).toContain('on');
+    expect(screen.getByText(/Importez au moins deux versions/)).toBeTruthy();
+    expect(primaryLabels()).toEqual(['Télécharger le document du jour']);
   });
 
   it('lets the form own the primary action on names and options screens', async () => {
@@ -111,14 +113,14 @@ describe('one primary action per shell screen', () => {
     await waitFor(() => expect(screen.getByRole('link', { name: 'Télécharger le document du jour' }).className).toContain('primary'));
 
     await userEvent.click(screen.getByRole('button', { name: 'Noms' }));
-    await waitFor(() => expect(visiblePrimaries()).toEqual(['Télécharger le document du jour']));
+    await waitFor(() => expect(primaryLabels()).toEqual(['Télécharger le document du jour']));
     await userEvent.type(screen.getByRole('textbox', { name: 'Affiché dans Word pour Prof Dupont' }), 'X');
-    await waitFor(() => expect(visiblePrimaries()).toEqual(['Enregistrer']));
+    await waitFor(() => expect(primaryLabels()).toEqual(['Télécharger le document du jour', 'Enregistrer']));
 
     await userEvent.click(screen.getByRole('button', { name: 'Emploi du temps' }));
     await userEvent.click(screen.getByRole('button', { name: /Options du document Word/ }));
     await waitFor(() => expect(within(document.querySelector('.options') as HTMLElement).getByRole('button', { name: 'Enregistrer' })).toBeTruthy());
-    expect(visiblePrimaries()).toEqual(['Enregistrer']);
+    expect(primaryLabels()).toEqual(['Télécharger le document du jour', 'Enregistrer']);
     expect(screen.getByRole('link', { name: 'Télécharger le document du jour' }).className).toContain('primary');
   });
 
@@ -128,6 +130,6 @@ describe('one primary action per shell screen', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Mastères' })).toBeTruthy());
     await userEvent.click(screen.getByRole('button', { name: 'Mastères' }));
     await waitFor(() => expect(screen.getByRole('button', { name: /Analyser les fichiers/ })).toBeTruthy());
-    expect(visiblePrimaries()).toEqual(['Analyser les fichiers']);
+    expect(primaryLabels()).toEqual(['Analyser les fichiers']);
   });
 });

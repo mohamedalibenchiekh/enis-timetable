@@ -185,7 +185,7 @@ export default function Home() {
             </div>
             {status && <p className="ok">{status}</p>}
 
-            <div className="tabs view-tabs" role="group" aria-label="Vue de l’emploi du temps">
+            <div className="tabs view-tabs shell-tabs" role="group" aria-label="Vue de l’emploi du temps">
               <button aria-pressed={activeTab === 'schedule'} className={activeTab === 'schedule' ? 'on' : ''} onClick={() => setActiveTab('schedule')}>Emploi du temps</button>
               <button aria-pressed={activeTab === 'changes'} className={activeTab === 'changes' ? 'on' : ''} onClick={() => setActiveTab('changes')}>Changements</button>
               <button aria-pressed={activeTab === 'names'} className={activeTab === 'names' ? 'on' : ''} onClick={() => setActiveTab('names')}>Noms</button>
@@ -196,7 +196,7 @@ export default function Home() {
             </div>
             {activeTab === 'schedule' ? (
               <>
-                <div className="tabs day-tabs" role="group" aria-label="Jours">
+                <div className="tabs day-tabs shell-tabs" role="group" aria-label="Jours">
                   {sel.days.map((d, i) => <button key={d} aria-pressed={i === day} className={i === day ? 'on' : ''} onClick={() => setDay(i)}>{d}</button>)}
                 </div>
                 {highlightCells && highlightCells.size > 0 && (

@@ -418,6 +418,10 @@ body:has(.names-savebar, .options) .titlebar .btn.primary {
 .link.danger {
   color: var(--danger);
 }
+.link.danger:hover {
+  background: var(--color-card);
+  color: var(--danger);
+}
 .card {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -514,9 +518,9 @@ p.error {
   background: var(--surface-danger);
   color: var(--surface-danger-ink);
 }
-.main > p.muted,
-.card > p.muted,
-.gridwrap > p.muted {
+.status-message,
+.muted[role="status"],
+.muted[role="alert"] {
   padding: var(--space-md) var(--space-lg);
   border: 1px solid var(--surface-neutral-border);
   border-radius: var(--radius-md);
@@ -548,21 +552,31 @@ p.ok {
 }
 .tabs {
   display: flex;
-  gap: var(--space-sm);
-  margin-bottom: var(--space-lg);
+  gap: 4px;
+  margin-bottom: 12px;
   flex-wrap: wrap;
 }
-.tabs button {
+/* Shared tabs keep their component-owned appearance; only shell tabs are refreshed. */
+.shell-tabs {
+  gap: var(--space-sm);
+  margin-bottom: var(--space-lg);
+}
+.tabs button.on {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+.shell-tabs button {
   background: transparent;
   border-color: transparent;
   color: var(--color-muted-foreground);
 }
-.tabs button:hover {
+.shell-tabs button:hover {
   background: var(--color-muted);
   border-color: var(--color-border);
   color: var(--color-foreground);
 }
-.tabs button.on {
+.shell-tabs button.on {
   background: var(--color-selected);
   border-color: var(--color-primary);
   border-bottom-width: 2px;

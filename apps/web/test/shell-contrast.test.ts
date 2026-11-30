@@ -70,6 +70,7 @@ const surfaces = [
   ['success message text', '--surface-success-ink', '--surface-success', 4.5],
   ['loading surface text', '--surface-neutral-ink', '--surface-neutral', 4.5],
   ['update banner text', '--surface-info-ink', '--surface-info', 4.5],
+  ['danger link hover text', '--color-destructive', '--color-card', 4.5],
 ] as const;
 
 describe('shell surfaces changed in the refresh', () => {
@@ -81,8 +82,15 @@ describe('shell surfaces changed in the refresh', () => {
   });
 
   it('wires each changed surface to semantic tokens', () => {
-    expect(block(css, '.tabs button.on').background).toBe('var(--color-selected)');
-    expect(block(css, '.tabs button.on')['border-color']).toBe('var(--color-primary)');
+    expect(block(css, '.shell-tabs button.on').background).toBe('var(--color-selected)');
+    expect(block(css, '.shell-tabs button.on')['border-color']).toBe('var(--color-primary)');
+    expect(css).toMatch(/\.shell-tabs\s*\{[\s\S]*?gap:\s*var\(--space-sm\)/u);
+    expect(css).toMatch(/\.shell-tabs\s*\{[\s\S]*?margin-bottom:\s*var\(--space-lg\)/u);
+    expect(css).toMatch(/\.tabs\s*\{[\s\S]*?gap:\s*4px/u);
+    expect(css).toMatch(/\.tabs\s*\{[\s\S]*?margin-bottom:\s*12px/u);
+    expect(block(css, '.tabs button.on').background).toBe('var(--accent)');
+    expect(css).not.toMatch(/^\.tabs button \{/mu);
+    expect(css).not.toMatch(/^\.tabs button:hover \{/mu);
     expect(block(css, '.tlist li.active')['box-shadow']).toBe('inset 3px 0 0 var(--color-primary)');
     expect(block(css, '.presets .chip.on').background).toBe('var(--color-selected)');
     expect(block(css, '.presets .chip.on')['border-color']).toBe('var(--color-primary)');
@@ -90,13 +98,17 @@ describe('shell surfaces changed in the refresh', () => {
     expect(block(css, '.secondary')['border-color']).toBe('var(--color-muted-foreground)');
     expect(block(css, '.drop').background).toBe('var(--color-muted)');
     expect(block(css, '.drop').border).toBe('2px dashed var(--color-muted-foreground)');
+    expect(block(css, '.link.danger:hover').color).toBe('var(--danger)');
+    expect(block(css, '.link.danger:hover').background).toBe('var(--color-card)');
+    expect(css.indexOf('.link.danger:hover')).toBeGreaterThan(css.indexOf('.link.danger {'));
     expect(block(css, '.tag.rooms').background).toBe('var(--surface-success)');
     expect(block(css, '.tag.teachers').background).toBe('var(--surface-info)');
     expect(block(css, '.tag.groups').background).toBe('var(--surface-warning)');
     expect(block(css, '.update-banner').background).toBe('var(--surface-info)');
     expect(css).toMatch(/p\.error\s*\{[\s\S]*?background:\s*var\(--surface-danger\)/);
     expect(css).toMatch(/p\.ok\s*\{[\s\S]*?background:\s*var\(--surface-success\)/);
-    expect(css).toMatch(/\.main > p\.muted,\s*\.card > p\.muted,\s*\.gridwrap > p\.muted\s*\{[\s\S]*?background:\s*var\(--surface-neutral\)/);
+    expect(css).not.toMatch(/\.(?:main|card|gridwrap)\s*>\s*p\.muted/u);
+    expect(css).toMatch(/\.status-message,\s*\.muted\[role="status"\],\s*\.muted\[role="alert"\]\s*\{[\s\S]*?background:\s*var\(--surface-neutral\)/u);
   });
 
   it('keeps day-grid colours out of the shell palette changes', () => {
