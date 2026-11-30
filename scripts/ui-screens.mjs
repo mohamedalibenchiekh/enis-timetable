@@ -6,6 +6,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { collectReportFailures, isShellScreen, shellKeyboardPass, shellScreenPass } from './ui-screens-checks.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fixtureDir = path.join(root, 'apps/api/test/fixtures');
@@ -78,8 +79,16 @@ async function startDatabase(dbName = 'enis_timetable') {
     postgresFlags: ['-c', 'listen_addresses=127.0.0.1'],
   });
   await pg.initialise();
-  await pg.start();
-  await pg.createDatabase(dbName);
+  // Register the handle before starting so a partial start cannot orphan PostgreSQL.
+  postgres = pg;
+  try {
+    await pg.start();
+    await pg.createDatabase(dbName);
+  } catch (error) {
+    await pg.stop().catch(() => {});
+    if (postgres === pg) postgres = null;
+    throw error;
+  }
   return { pg, url: `postgres://enis:${password}@127.0.0.1:${port}/${dbName}` };
 }
 
@@ -516,13 +525,8 @@ async function checkShellKeyboard(page) {
     target: spaceTarget,
     pressed: spaceTarget ? await changes.getAttribute('aria-pressed') : null,
   };
-  return {
-    firstTab,
-    enter,
-    shiftTab,
-    space,
-    pass: Boolean(firstTab?.className.includes('skip-link') && enter.targetFocused && shiftTab && space.pressed === 'true'),
-  };
+  const measurement = { firstTab, enter, shiftTab, space };
+  return { ...measurement, pass: shellKeyboardPass(measurement) };
 }
 
 /** Verifies that the editable grid can be reached and moved through with the keyboard alone. */
@@ -799,10 +803,8 @@ async function main() {
       bg: '—',
       ratio: '—',
       minimum: null,
-      // Masters sub-screens and secondary routes are component-owned, not shell targets.
-      pass: /(?:-0[1-8]-.*|-09-backups)\.png$/.test(screen)
-        ? !s.pageOverflow && s.filledPrimaries.length === 1
-        : null,
+      // Masters screens and secondary routes are component-owned, not shell targets.
+      pass: isShellScreen(screen) ? shellScreenPass(s) : null,
     }))),
     ...table('Last screen', r.analyzed),
     `Semantics (import): ${JSON.stringify(r.importSample.semantics)}`, '',
@@ -831,7 +833,11 @@ async function main() {
   const missing = contrastReports.flatMap((report) => Object.entries(report.m8).flatMap(([screen, rows]) =>
     rows.filter((row) => row.missing).map((row) => `${report.width}-${report.scheme} ${screen}: ${row.name}`),
   ));
-  if (missing.length) throw new Error(`Missing required M8 surfaces:\n${missing.join('\n')}`);
+  const uiFailures = collectReportFailures(contrastReports);
+  if (missing.length || uiFailures.length) throw new Error([
+    ...(missing.length ? [`Missing required M8 surfaces:\n${missing.join('\n')}`] : []),
+    ...(uiFailures.length ? [`Failed UI assertions:\n${uiFailures.join('\n')}`] : []),
+  ].join('\n'));
 }
 
 let failure = null;

@@ -14,4 +14,13 @@ describe('ui screenshot script', () => {
     expect(source).toMatch(/missing:\s*true/u);
     expect(source).toMatch(/requiredNames\.includes\(name\)/u);
   });
+
+  it('stops a started database when creation fails before the outer cleanup can see it', () => {
+    expect(source).toMatch(/postgres = pg;\s*try \{\s*await pg\.start\(\);\s*await pg\.createDatabase\(dbName\);\s*\}\s*catch \(error\) \{[\s\S]*?await pg\.stop\(\)/u);
+  });
+
+  it('fails the command when shell, keyboard or grid assertions fail', () => {
+    expect(source).toMatch(/collectReportFailures\(contrastReports\)/u);
+    expect(source).toMatch(/if \(missing\.length \|\| uiFailures\.length\) throw new Error/u);
+  });
 });
