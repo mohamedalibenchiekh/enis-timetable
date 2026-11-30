@@ -19,6 +19,7 @@ const compareDir = path.resolve(root, argValue('--compare-dir') || path.join('ui
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'enis-ui-screens-'));
 const children = [];
 let postgres;
+let browser;
 
 function run(cmd, cmdArgs, options = {}) {
   const npmCli = process.platform === 'win32' && cmd === 'npm' ? process.env.npm_execpath : undefined;
@@ -141,6 +142,12 @@ async function measureContrast(page) {
         g('a'),
         g('button.primary,.btn.primary'),
         g('.side h1, h1'),
+        g('.tabs button.on'),
+        g('.tag.rooms, .tag.teachers, .tag.groups'),
+        g('.titlebar .primary'),
+        g('.side .secondary'),
+        g('.main > p.muted'),
+        g('.main > p.error'),
         g('.small'),
         g('input.text, .text'),
         // Findings H5, H2, M7 and M3.
@@ -359,8 +366,48 @@ function analyzeM8(samples) {
   return rows;
 }
 
+/** Measures page-level layout and the visually filled primary action on the captured screen. */
+async function measureShell(page) {
+  return page.evaluate(() => {
+    const probe = document.createElement('span');
+    probe.style.position = 'absolute';
+    probe.style.left = '-10000px';
+    probe.style.backgroundColor = 'var(--accent)';
+    document.body.appendChild(probe);
+    const primaryRgb = (getComputedStyle(probe).backgroundColor.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+    probe.remove();
+
+    const channels = (value) => (value.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+    const isVisible = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+    const filledPrimaries = Array.from(document.querySelectorAll('button, a'))
+      .filter(isVisible)
+      .filter((el) => {
+        const rgb = channels(getComputedStyle(el).backgroundColor);
+        return rgb.length === 3 && rgb.every((value, i) => Math.abs(value - primaryRgb[i]) < 2);
+      })
+      .map((el) => (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60));
+
+    const side = document.querySelector('.side');
+    const main = document.querySelector('.main');
+    const viewport = window.innerWidth;
+    const documentWidth = document.documentElement.scrollWidth;
+    return {
+      viewport,
+      documentWidth,
+      pageOverflow: documentWidth > viewport,
+      sidebarWidth: side ? Math.round(side.getBoundingClientRect().width) : null,
+      mainPadding: main ? getComputedStyle(main).padding : null,
+      filledPrimaries,
+      primaryClassCount: document.querySelectorAll('.primary').length,
+    };
+  });
+}
+
+let shellBucket = null;
+
 async function captureScreen(page, file) {
   await page.screenshot({ path: path.join(outDir, file), fullPage: true, animations: 'disabled' });
+  if (shellBucket) shellBucket[file] = await measureShell(page);
 }
 
 async function ensureImportView(page) {
@@ -432,6 +479,52 @@ async function captureMasters(page, file, m8, required = []) {
   m8[file] = analyzeM8(await measureM8(page, required));
 }
 
+async function activeElementInfo(page) {
+  return page.evaluate(() => {
+    const el = document.activeElement;
+    if (!el) return null;
+    return {
+      tag: el.tagName.toLowerCase(),
+      text: (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60),
+      id: el.id || null,
+      className: typeof el.className === 'string' ? el.className : '',
+    };
+  });
+}
+
+/** Walks real tab stops and activates controls with Enter/Space, without pointer input. */
+async function checkShellKeyboard(page) {
+  await page.keyboard.press('Tab');
+  const firstTab = await activeElementInfo(page);
+  await page.keyboard.press('Enter');
+  const enter = await page.evaluate(() => ({
+    hash: window.location.hash,
+    targetFocused: document.activeElement?.id === 'contenu',
+  }));
+  await page.keyboard.press('Shift+Tab');
+  const shiftTab = await activeElementInfo(page);
+
+  let spaceTarget = null;
+  for (let i = 0; i < 40 && !spaceTarget; i += 1) {
+    await page.keyboard.press('Tab');
+    const info = await activeElementInfo(page);
+    if (info?.text === 'Changements') spaceTarget = { ...info, tabPresses: i + 1 };
+  }
+  if (spaceTarget) await page.keyboard.press('Space');
+  const changes = page.getByRole('button', { name: 'Changements', exact: true });
+  const space = {
+    target: spaceTarget,
+    pressed: spaceTarget ? await changes.getAttribute('aria-pressed') : null,
+  };
+  return {
+    firstTab,
+    enter,
+    shiftTab,
+    space,
+    pass: Boolean(firstTab?.className.includes('skip-link') && enter.targetFocused && shiftTab && space.pressed === 'true'),
+  };
+}
+
 /** Verifies that the editable grid can be reached and moved through with the keyboard alone. */
 async function checkGridKeyboard(page) {
   const cells = page.locator('td[tabindex]');
@@ -451,6 +544,8 @@ async function checkGridKeyboard(page) {
 async function runFlow(page, apiPort, scheme, width) {
   const suffix = `${width}-${scheme}`;
   const m8 = {};
+  const shell = {};
+  shellBucket = shell;
   await page.setViewportSize({ width, height: width === 1280 ? 800 : 900 });
   await page.emulateMedia({ colorScheme: scheme });
   await page.goto(`http://127.0.0.1:${webPortGlobal}`, { waitUntil: 'networkidle' });
@@ -549,7 +644,10 @@ async function runFlow(page, apiPort, scheme, width) {
   await captureMasters(page, `${suffix}-08e-masters-modal-conflict.png`, m8, [
     'cellule couleur importée', 'boite salles libres', 'boite créneaux alternatifs',
   ]);
+  const dialog = page.getByRole('dialog', { name: 'Modifier la séance' });
+  const dialogBeforeEscape = await dialog.isVisible();
   await page.keyboard.press('Escape');
+  keyboard.escape = { dialogBeforeEscape, dialogClosed: await dialog.isHidden() };
 
   await page.getByRole('button', { name: /Conflits globaux/ }).click();
   await page.waitForTimeout(400);
@@ -591,6 +689,7 @@ async function runFlow(page, apiPort, scheme, width) {
   await page.waitForTimeout(500);
   const sample = await measureContrast(page);
   const probes = await measureFindingProbes(page);
+  const shellKeyboard = await checkShellKeyboard(page);
   return {
     scheme,
     width,
@@ -603,7 +702,9 @@ async function runFlow(page, apiPort, scheme, width) {
     probes,
     probeAnalyzed: analyzeProbes(probes),
     keyboard,
+    shellKeyboard,
     m8,
+    shell,
   };
 }
 
@@ -637,7 +738,7 @@ async function main() {
     run('npm', ['run', 'build'], { cwd: root });
   }
 
-  const browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true });
   const contrastReports = [];
   const combos = [
     { scheme: 'light', width: 1280 },
@@ -690,11 +791,25 @@ async function main() {
     ...table('Analysis report (H2, M7, M3)', r.analysisAnalyzed),
     ...table('Finding surfaces — injected probes (H2, M7)', r.probeAnalyzed),
     ...table('M8 screens — measured real surfaces', Object.entries(r.m8).flatMap(([screen, rows]) => rows.map((row) => ({ ...row, selector: `${screen} · ${row.name}` })))),
+    ...table('Shell layout and primary actions', Object.entries(r.shell).map(([screen, s]) => ({
+      selector: screen,
+      text: `${s.viewport}px / document ${s.documentWidth}px · sidebar ${s.sidebarWidth ?? '—'}px · padding ${s.mainPadding ?? '—'} · primaires : ${s.filledPrimaries.join(' | ') || 'aucune'}`,
+      fontSize: '—',
+      fg: '—',
+      bg: '—',
+      ratio: '—',
+      minimum: null,
+      // Masters sub-screens and secondary routes are component-owned, not shell targets.
+      pass: /(?:-0[1-8]-.*|-09-backups)\.png$/.test(screen)
+        ? !s.pageOverflow && s.filledPrimaries.length === 1
+        : null,
+    }))),
     ...table('Last screen', r.analyzed),
     `Semantics (import): ${JSON.stringify(r.importSample.semantics)}`, '',
     `Semantics (analysis): ${JSON.stringify(r.analysisSample.semantics)}`, '',
     `Focus ring: ${r.sample.focusRing}`, '',
     `Keyboard-only grid pass: ${JSON.stringify(r.keyboard)}`, '',
+    `Keyboard-only shell pass: ${JSON.stringify(r.shellKeyboard)}`, '',
     'CSS vars: ' + JSON.stringify(r.sample.cssVars), '',
   ].join('\n'))].join('\n');
   fs.writeFileSync(mdPath, md);
@@ -713,18 +828,24 @@ async function main() {
     }
     console.log(`Before/after composites: ${compareDir} (${count} images)`);
   }
-  await browser.close();
-
   const missing = contrastReports.flatMap((report) => Object.entries(report.m8).flatMap(([screen, rows]) =>
     rows.filter((row) => row.missing).map((row) => `${report.width}-${report.scheme} ${screen}: ${row.name}`),
   ));
   if (missing.length) throw new Error(`Missing required M8 surfaces:\n${missing.join('\n')}`);
 }
 
+let failure = null;
 try {
   await main();
+} catch (error) {
+  failure = error;
+  console.error(error);
 } finally {
+  if (browser) await browser.close().catch(() => {});
   for (const child of children.reverse()) if (child.exitCode === null) child.kill('SIGTERM');
   if (postgres) await postgres.stop().catch(() => {});
   fs.rmSync(tempDir, { recursive: true, force: true });
 }
+// Embedded PostgreSQL and Playwright leave handles on Windows; exit explicitly
+// once the disposable data has been removed so CI and scripts do not hang.
+process.exit(failure ? 1 : 0);

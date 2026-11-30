@@ -110,7 +110,7 @@ export default function Home() {
       <a className="skip-link" href="#contenu">Aller au contenu</a>
       <aside className="side">
         <h1>Emplois du temps</h1>
-        <button className="primary wide" onClick={() => { setImportMode('new'); setActiveTab('schedule'); }}>+ Importer</button>
+        <button className="secondary wide" onClick={() => { setImportMode('new'); setActiveTab('schedule'); }}>+ Importer</button>
         <button className="secondary wide" onClick={() => { setImportMode(null); setActiveTab('masters'); }}>Mastères</button>
         <ul className="tlist">
           {items?.map((t) => (
@@ -178,9 +178,9 @@ export default function Home() {
                 </p>
               </div>
               <div className="actions">
-                <a className="primary btn" href={api.docxUrl(sel.id, day, activeProfileId ?? undefined)}>Télécharger le document du jour</a>
-                <a className="btn" href={api.zipUrl(sel.id, activeProfileId ?? undefined)}>Tous les jours (.zip)</a>
-                {typeof window !== 'undefined' && window.enis && <button onClick={exportToFolder}>Enregistrer dans un dossier…</button>}
+                <a className="btn primary" href={api.docxUrl(sel.id, day, activeProfileId ?? undefined)}>Télécharger le document du jour</a>
+                <a className="btn secondary" href={api.zipUrl(sel.id, activeProfileId ?? undefined)}>Tous les jours (.zip)</a>
+                {typeof window !== 'undefined' && window.enis && <button className="secondary" onClick={exportToFolder}>Enregistrer dans un dossier…</button>}
               </div>
             </div>
             {status && <p className="ok">{status}</p>}

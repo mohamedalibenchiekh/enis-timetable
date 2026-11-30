@@ -28,6 +28,10 @@
   --control-min-height: 44px;
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
+  --sidebar-width: 240px;
+  --sidebar-width-compact: 200px;
+  --motion-fast: 150ms;
+  --easing: cubic-bezier(0.2, 0, 0.2, 1);
 
   --color-primary: #2563eb;
   --color-on-primary: #ffffff;
@@ -163,6 +167,11 @@
     color: var(--color-warning);
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+  }
+}
 * {
   box-sizing: border-box;
 }
@@ -251,19 +260,29 @@ h3 {
 }
 .app {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: var(--sidebar-width) 1fr;
   min-height: 100vh;
 }
 .side {
   background: var(--panel);
   border-right: 1px solid var(--line);
-  padding: 18px 14px;
+  padding: var(--space-xl) var(--space-lg);
   display: flex;
   flex-direction: column;
+  gap: var(--space-lg);
 }
 .main {
-  padding: 22px 28px;
+  padding: var(--space-2xl) var(--space-3xl);
   min-width: 0;
+}
+/* At 800 px keep every label and date visible; the grid scrolls inside its panel. */
+@media (max-width: 1023px) {
+  .app {
+    grid-template-columns: var(--sidebar-width-compact) 1fr;
+  }
+  .main {
+    padding: var(--space-xl);
+  }
 }
 @media (max-width: 760px) {
   .app {
@@ -279,40 +298,52 @@ h3 {
 }
 .tlist {
   list-style: none;
-  margin: 14px 0 0;
+  margin: 0;
   padding: 0;
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
 }
 .tlist li {
-  padding: 9px 10px;
-  border-radius: 8px;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
+  min-width: 0;
+  border-radius: var(--radius-md);
 }
-.tlist li:hover {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+.tlist li:hover,
+.tlist li:focus-within {
+  background: var(--color-muted);
 }
 .tlist li.active {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  background: var(--color-selected);
+  box-shadow: inset 3px 0 0 var(--color-primary);
 }
 .tlist li button {
   width: 100%;
-  min-height: 0;
-  padding: 0;
+  min-height: var(--control-min-height);
+  padding: var(--space-sm) var(--space-md);
   border: 0;
   background: transparent;
   color: var(--ink);
   text-align: left;
   flex-direction: column;
   align-items: flex-start;
-  border-radius: 8px;
+  gap: var(--space-xs);
+  border-radius: var(--radius-md);
+  min-width: 0;
 }
 .tlist li button:hover,
 .tlist li button:focus-visible {
   background: transparent;
 }
-.tlist li:focus-within {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+.tlist li strong,
+.tlist li .small {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tlist li .small {
+  font-variant-numeric: tabular-nums;
 }
 .tlist-current {
   color: var(--accent);
@@ -324,22 +355,27 @@ h3 {
 button,
 .btn {
   font: inherit;
-  border: 1px solid var(--line);
+  border: 1px solid var(--color-muted-foreground);
   background: var(--panel);
   color: var(--ink);
-  padding: 7px 13px;
-  border-radius: 8px;
+  padding: var(--space-md) var(--space-xl);
+  border-radius: var(--radius-md);
   min-height: var(--control-min-height);
   cursor: pointer;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-md);
+  transition:
+    background-color var(--motion-fast) var(--easing),
+    border-color var(--motion-fast) var(--easing),
+    color var(--motion-fast) var(--easing);
 }
 button:hover,
 .btn:hover {
-  border-color: var(--accent);
+  background: var(--color-muted);
+  border-color: var(--color-primary);
 }
 button:disabled {
   opacity: 0.5;
@@ -351,6 +387,21 @@ button:disabled {
   border-color: var(--accent);
   font-weight: 600;
 }
+.primary:hover {
+  background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+}
+.secondary {
+  background: var(--color-card);
+  color: var(--color-card-foreground);
+  border-color: var(--color-muted-foreground);
+}
+/* A visible form owns the primary action; the download stays available but quiet. */
+body:has(.names-savebar, .options) .titlebar .btn.primary {
+  background: var(--color-card);
+  color: var(--color-card-foreground);
+  border-color: var(--color-muted-foreground);
+}
 .wide {
   width: 100%;
 }
@@ -358,7 +409,11 @@ button:disabled {
   border: 0;
   background: none;
   color: var(--accent);
-  padding: 2px 6px;
+  padding: var(--space-xs) var(--space-md);
+}
+.link:hover {
+  background: var(--color-muted);
+  color: var(--color-primary-hover);
 }
 .link.danger {
   color: var(--danger);
@@ -366,18 +421,19 @@ button:disabled {
 .card {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 22px;
+  border-radius: var(--radius-lg);
+  padding: var(--space-2xl);
   max-width: 720px;
 }
 .drop {
-  border: 2px dashed var(--line);
-  border-radius: 12px;
-  padding: 30px 16px;
+  border: 2px dashed var(--color-muted-foreground);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3xl) var(--space-xl);
   text-align: center;
   color: var(--muted);
   cursor: pointer;
-  margin: 14px 0;
+  margin: var(--space-lg) 0;
+  background: var(--color-muted);
 }
 .drop.over,
 .drop:hover {
@@ -417,23 +473,33 @@ button:disabled {
   margin: 0 0 0 6px;
 }
 .tag {
-  font-size: 12px;
-  padding: 2px 8px;
+  font-size: var(--font-size-sm);
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid transparent;
   border-radius: 99px;
-  margin-right: 6px;
-  background: color-mix(in srgb, var(--muted) 18%, transparent);
+  margin-right: var(--space-sm);
+  background: var(--surface-neutral);
+  color: var(--surface-neutral-ink);
 }
 .tag.rooms {
-  background: color-mix(in srgb, #2b9348 22%, transparent);
+  background: var(--surface-success);
+  color: var(--surface-success-ink);
+  border-color: var(--surface-success-border);
 }
 .tag.teachers {
-  background: color-mix(in srgb, #2b6cb0 22%, transparent);
+  background: var(--surface-info);
+  color: var(--surface-info-ink);
+  border-color: var(--surface-info-border);
 }
 .tag.groups {
-  background: color-mix(in srgb, #b7791f 24%, transparent);
+  background: var(--surface-warning);
+  color: var(--surface-warning-ink);
+  border-color: var(--surface-warning-border);
 }
 .tag.off {
-  opacity: 0.55;
+  background: var(--surface-neutral);
+  color: var(--surface-neutral-ink);
+  border-color: var(--surface-neutral-border);
 }
 .error {
   color: var(--danger);
@@ -441,36 +507,74 @@ button:disabled {
 .ok {
   color: var(--ok);
 }
+p.error {
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid var(--surface-danger-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-danger);
+  color: var(--surface-danger-ink);
+}
+.main > p.muted,
+.card > p.muted,
+.gridwrap > p.muted {
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid var(--surface-neutral-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+  color: var(--surface-neutral-ink);
+}
+p.ok {
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid var(--surface-success-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-success);
+  color: var(--surface-success-ink);
+}
 .titlebar {
   display: flex;
-  gap: 20px;
+  gap: var(--space-xl);
   justify-content: space-between;
   align-items: flex-start;
   flex-wrap: wrap;
-  margin-bottom: 14px;
+  margin-bottom: var(--space-lg);
+}
+.titlebar h2 {
+  text-wrap: balance;
 }
 .actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-md);
   flex-wrap: wrap;
 }
 .tabs {
   display: flex;
-  gap: 4px;
-  margin-bottom: 12px;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-lg);
   flex-wrap: wrap;
 }
+.tabs button {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-muted-foreground);
+}
+.tabs button:hover {
+  background: var(--color-muted);
+  border-color: var(--color-border);
+  color: var(--color-foreground);
+}
 .tabs button.on {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-color: var(--accent);
+  background: var(--color-selected);
+  border-color: var(--color-primary);
+  border-bottom-width: 2px;
+  color: var(--color-foreground);
+  font-weight: 600;
 }
 .gridwrap {
   overflow-x: auto;
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 14px;
+  border: 1px solid var(--color-muted-foreground);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
 }
 table.grid {
   border-collapse: collapse;
@@ -508,25 +612,25 @@ table.grid {
 }
 .foot {
   display: flex;
-  gap: 14px;
-  margin: 16px 0 8px;
+  gap: var(--space-xl);
+  margin: var(--space-xl) 0 var(--space-md);
   flex-wrap: wrap;
 }
 .sidebar-footer {
   margin-top: auto;
-  padding-top: 16px;
+  padding-top: var(--space-xl);
   border-top: 1px solid var(--line);
   display: grid;
   justify-items: start;
-  gap: 4px;
+  gap: var(--space-sm);
 }
 .update-banner {
-  margin: 0 0 16px;
-  padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
-  color: var(--ink);
+  margin: 0 0 var(--space-lg);
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid var(--surface-info-border);
+  border-radius: var(--radius-md);
+  background: var(--surface-info);
+  color: var(--surface-info-ink);
 }
 .update-banner .link {
   font-weight: 600;
@@ -534,11 +638,11 @@ table.grid {
 .options {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 16px 20px;
+  border-radius: var(--radius-lg);
+  padding: var(--space-2xl);
   max-width: 720px;
   display: grid;
-  gap: 8px;
+  gap: var(--space-md);
 }
 .blocrow {
   display: grid;
@@ -551,10 +655,10 @@ table.grid {
 }
 .view-tabs {
   border-bottom: 1px solid var(--line);
-  margin-bottom: 14px;
+  margin-bottom: var(--space-lg);
 }
 .day-tabs {
-  margin-bottom: 12px;
+  margin-bottom: var(--space-lg);
 }
 .names-panel {
   padding-bottom: 76px;
@@ -563,9 +667,9 @@ table.grid {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-lg);
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-lg);
 }
 .names-toolbar p {
   margin: 0;
@@ -573,9 +677,9 @@ table.grid {
 .names-section {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 14px;
-  margin: 14px 0;
+  border-radius: var(--radius-lg);
+  padding: var(--space-xl);
+  margin: var(--space-lg) 0;
 }
 .names-section h3 {
   margin: 0 0 12px;
@@ -709,8 +813,8 @@ table.grid {
   background: var(--color-card);
   color: var(--color-card-foreground);
   border: 1px solid var(--color-border);
-  border-radius: 8px;
-  padding: 1rem;
+  border-radius: var(--radius-md);
+  padding: var(--space-xl);
 }
 .report-panel .alert-box.warning {
   background: var(--color-card);
@@ -1378,9 +1482,9 @@ table.grid {
   color: var(--ink);
 }
 .presets .chip.on {
-  background: var(--accent);
-  color: var(--accent-ink);
-  border-color: var(--accent);
+  background: var(--color-selected);
+  color: var(--color-foreground);
+  border-color: var(--color-primary);
 }
 .options .template {
   font-family: ui-monospace, Consolas, monospace;

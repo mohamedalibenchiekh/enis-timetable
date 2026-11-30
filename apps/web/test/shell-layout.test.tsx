@@ -1,0 +1,133 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import Home from '../app/page';
+import { DayGrid, ExportOptions, ExportProfilesState, Timetable } from '../lib/api';
+
+const css = fs.readFileSync(path.resolve(__dirname, '../app/globals.css'), 'utf8');
+
+function timetable(): Timetable {
+  return {
+    id: 't1', name: 'S1 2026-2027', institution: 'ENISo', comment: '', generatedAt: '2026-11-28',
+    days: ['Lundi'], slots: [], rooms: [], files: [], createdAt: '2026-11-28T08:00:00.000Z',
+  };
+}
+
+const options: ExportOptions = {
+  optionsVersion: 2,
+  blocs: [{ id: 'bloc-a', page: 1, title: 'BLOC « A »', patterns: ['^A\\d\\d'] }],
+  abbreviateBen: true, showFrequency: true, pauseLabel: 'Pause', includeEmptyRooms: true,
+  cellTemplate: '{teacher}', subjectMode: 'full', subjectMaxLength: 0, groupSeparator: ', ',
+  cellFontSize: 10, detailItalic: false, detailSmaller: false,
+  orientation: 'portrait', repeatDayHeader: true, showPageTitle: false,
+};
+const profiles: ExportProfilesState = {
+  optionsVersion: 2, defaultId: 'default',
+  profiles: [{ id: 'default', name: 'Standard', options }],
+};
+const grid: DayGrid = {
+  day: 0, dayName: 'Lundi', headers: [['08:00-09:30']], sessionCount: 0,
+  blocs: [{ title: 'BLOC « A »', rows: [] }],
+};
+const response = (body: unknown) => ({ ok: true, statusText: 'OK', json: async () => body });
+
+function mockApi(list: Timetable[]) {
+  vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+    const url = String(input);
+    if (url.endsWith('/api/timetables')) return response(list);
+    if (url.includes('/api/settings/export-profiles')) return response(profiles);
+    if (url.includes('/preview')) return response(grid);
+    if (url.includes('/api/names/')) {
+      const items = url.includes('/api/names/teachers') ? [{
+        key: 'Prof Dupont', sourceName: 'Prof Dupont', autoName: 'Prof Dupont',
+        displayName: null, sessions: 1,
+      }] : [];
+      return response({ items, unused: [] });
+    }
+    if (url.includes('/api/programs/aliases')) return response({ rooms: [], teachers: [] });
+    if (url.includes('/api/programs')) return response([]);
+    if (url.includes('/api/settings/masters-form')) return response({ institution: 'ENISo' });
+    if (url.includes('/compare/')) return response({
+      base: list[0], target: list[0], source: 'rooms', changes: [], days: [],
+      summary: { total: 0, byType: {}, teachers: 0, rooms: 0, similarity: 100, warning: null, baseBlocks: 0, targetBlocks: 0, unchanged: 0, changed: 0 },
+    });
+    return response([]);
+  }));
+}
+
+/** Mirrors the CSS `:has()` demotion of the download while a form owns the screen. */
+function visiblePrimaries() {
+  const formOwnsScreen = !!document.querySelector('.names-savebar, .options:not([hidden])');
+  return Array.from(document.querySelectorAll('.primary'))
+    .filter((element) => !element.closest('[hidden]'))
+    .filter((element) => !(formOwnsScreen && element.closest('.titlebar')))
+    .map((element) => (element.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60));
+}
+
+describe('shell layout at 800 px', () => {
+  it('uses token-driven widths and keeps wide tables inside their panel', () => {
+    expect(css).toMatch(/\.app\s*\{[\s\S]*?grid-template-columns:\s*var\(--sidebar-width\)/);
+    expect(css).toMatch(/@media \(max-width: 1023px\)\s*\{[\s\S]*?grid-template-columns:\s*var\(--sidebar-width-compact\)/);
+    expect(css).toMatch(/\.main\s*\{[\s\S]*?min-width:\s*0/);
+    expect(css).toMatch(/\.gridwrap\s*\{[\s\S]*?overflow-x:\s*auto/);
+    expect(css).toMatch(/table\.grid\s*\{[\s\S]*?min-width:\s*760px/);
+    expect(css).not.toMatch(/\.app\s*\{[\s\S]*?grid-template-columns:\s*260px/);
+    expect(css).toMatch(/body:has\(\.names-savebar,\s*\.options\)\s+\.titlebar \.btn\.primary\s*\{[\s\S]*?background:\s*var\(--color-card\)/);
+  });
+
+  it('gives the selected timetable a non-colour marker and a token-based ring', () => {
+    expect(css).toMatch(/\.tlist li\.active\s*\{[\s\S]*?box-shadow:\s*inset 3px 0 0 var\(--color-primary\)/);
+    expect(css).toMatch(/\.tabs button\.on\s*\{[\s\S]*?background:\s*var\(--color-selected\)/);
+    expect(css).toMatch(/\.tabs button\.on\s*\{[\s\S]*?border-color:\s*var\(--color-primary\)/);
+    expect(css).toMatch(/\.presets \.chip\.on\s*\{[\s\S]*?background:\s*var\(--color-selected\)/);
+    expect(css).not.toMatch(/\.presets \.chip\.on\s*\{[\s\S]*?background:\s*var\(--accent\)/);
+  });
+});
+
+describe('one primary action per shell screen', () => {
+  it('has one primary on the empty import screen (not the sidebar import)', async () => {
+    mockApi([]);
+    render(<Home />);
+    await screen.findByText('Importer un emploi du temps');
+    expect(visiblePrimaries()).toEqual(['Importer']);
+    expect(screen.getByRole('button', { name: '+ Importer' }).className).toContain('secondary');
+  });
+
+  it('makes the day download the only primary on the schedule and changes screens', async () => {
+    mockApi([timetable()]);
+    render(<Home />);
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Télécharger le document du jour' }).className).toContain('primary'));
+    expect(visiblePrimaries()).toEqual(['Télécharger le document du jour']);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Changements' }));
+    await waitFor(() => expect(visiblePrimaries()).toEqual(['Télécharger le document du jour']));
+  });
+
+  it('lets the form own the primary action on names and options screens', async () => {
+    mockApi([timetable()]);
+    render(<Home />);
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Télécharger le document du jour' }).className).toContain('primary'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Noms' }));
+    await waitFor(() => expect(visiblePrimaries()).toEqual(['Télécharger le document du jour']));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Affiché dans Word pour Prof Dupont' }), 'X');
+    await waitFor(() => expect(visiblePrimaries()).toEqual(['Enregistrer']));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Emploi du temps' }));
+    await userEvent.click(screen.getByRole('button', { name: /Options du document Word/ }));
+    await waitFor(() => expect(within(document.querySelector('.options') as HTMLElement).getByRole('button', { name: 'Enregistrer' })).toBeTruthy());
+    expect(visiblePrimaries()).toEqual(['Enregistrer']);
+    expect(screen.getByRole('link', { name: 'Télécharger le document du jour' }).className).toContain('primary');
+  });
+
+  it('keeps one primary in the masters import screen', async () => {
+    mockApi([timetable()]);
+    render(<Home />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Mastères' })).toBeTruthy());
+    await userEvent.click(screen.getByRole('button', { name: 'Mastères' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Analyser les fichiers/ })).toBeTruthy());
+    expect(visiblePrimaries()).toEqual(['Analyser les fichiers']);
+  });
+});
