@@ -8,4 +8,10 @@ describe('ui screenshot script', () => {
   it('builds fixture markup without HTML injection sinks', () => {
     expect(source).not.toMatch(/\b(?:innerHTML|outerHTML|document\.write)\b/);
   });
+
+  it('reports missing required M8 surfaces instead of silently dropping them', () => {
+    expect(source).not.toMatch(/colors\.map\(\[name, el\]\) => read\(name, el\)\)\.filter\(Boolean\)/u);
+    expect(source).toMatch(/missing:\s*true/u);
+    expect(source).toMatch(/requiredNames\.includes\(name\)/u);
+  });
 });

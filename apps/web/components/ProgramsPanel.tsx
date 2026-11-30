@@ -1,8 +1,9 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, Conflict, MastersFormSettings, ProgramAnalysis, ProgramSession, SavedProgram, Timetable } from '@/lib/api';
-import { ProgramEditorGrid } from './ProgramEditorGrid';
+import { ProgramEditorGrid, readableTextColor } from './ProgramEditorGrid';
 import { GlobalConflictsPanel } from './GlobalConflictsPanel';
+import { StatusIcon } from './StatusIcon';
 
 const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 const CONFLICTS_STALE_WARNING = 'Les conflits doivent être vérifiés à nouveau après modification des enseignants ou salles.';
@@ -338,8 +339,8 @@ export function ProgramsPanel() {
   return (
     <section className="card" aria-labelledby="masters-title">
       <h2 id="masters-title">Importer un emploi du temps de mastère</h2>
-      {error && <p className="error" role="alert">{error}</p>}
-      {message && <p className="ok">{message}</p>}
+      {error && <p className="status-message surface-danger" role="alert"><StatusIcon name="error" /> {error}</p>}
+      {message && <p className="status-message surface-success"><StatusIcon name="success" /> {message}</p>}
 
       {/* Main Subtabs Navigation */}
       <div className="tabs view-tabs" role="group" aria-label="Navigation mastères">
@@ -501,9 +502,11 @@ export function ProgramsPanel() {
                 Année retenue : 2026-2027
               </div>
               {current.warnings.length > 0 && (
-                <ul className="text-amber-700">
+                <ul className="warning-list surface-warning">
                   {current.warnings.map((warning, index) => (
-                    <li key={index}>{warning}</li>
+                    <li key={index}>
+                      <StatusIcon name="warning" /> <span>{warning}</span>
+                    </li>
                   ))}
                 </ul>
               )}
@@ -556,13 +559,15 @@ export function ProgramsPanel() {
                             .filter(({ session }) => session.day === dayIndex && session.slot === slot.index);
                           return (
                             <td key={day} className={indexed.some(({ session }) => session.confidence < 0.75) ? 'hl' : ''}>
-                              {indexed.map(({ session, index }) => (
+                              {indexed.map(({ session, index }) => {
+                                const actionColor = session.color ? readableTextColor(session.color) : 'var(--surface-neutral-ink)';
+                                return (
                                 <div
                                   key={index}
+                                  className="review-session"
                                   style={{
-                                    padding: '0.35rem',
-                                    background: session.color ? `#${session.color.replace(/^#/u, '')}` : undefined,
-                                    borderBottom: '1px solid #ddd',
+                                    background: session.color ? `#${session.color.replace(/^#/u, '')}` : 'var(--surface-neutral)',
+                                    color: actionColor,
                                   }}
                                 >
                                   <div className="small muted">
@@ -631,7 +636,8 @@ export function ProgramsPanel() {
                                     />
                                   </label>
                                   <button
-                                    className="link"
+                                    className="link review-action"
+                                    style={{ color: actionColor }}
                                     onClick={() =>
                                       setAnalyses((old) =>
                                         old.map((item, currentIndex) =>
@@ -650,9 +656,10 @@ export function ProgramsPanel() {
                                   </button>
                                   {session.roomUnassigned && (
                                     <>
-                                      <span className="tag">Salle à rechercher</span>
+                                      <span className="tag surface-warning"><StatusIcon name="warning" /> Salle à rechercher</span>
                                       <button
-                                        className="link"
+                                        className="link review-action"
+                                        style={{ color: actionColor }}
                                         onClick={() =>
                                           setAnalyses((old) =>
                                             old.map((item, currentIndex) =>
@@ -755,7 +762,8 @@ export function ProgramsPanel() {
                                   {session.teachers.map((name) => (
                                     <button
                                       key={name}
-                                      className="link"
+                                      className="link review-action"
+                                      style={{ color: actionColor }}
                                       onClick={() => {
                                         const canonical = prompt('Nom canonique de l’enseignant :', name);
                                         if (canonical) void confirmAlias('teacher', name, canonical);
@@ -766,7 +774,8 @@ export function ProgramsPanel() {
                                   ))}
                                   {session.room && (
                                     <button
-                                      className="link"
+                                      className="link review-action"
+                                      style={{ color: actionColor }}
                                       onClick={() => {
                                         const canonical = prompt('Nom canonique de la salle :', session.room ?? '');
                                         if (canonical) void confirmAlias('room', session.room ?? '', canonical);
@@ -775,9 +784,10 @@ export function ProgramsPanel() {
                                       Confirmer cette salle
                                     </button>
                                   )}
-                                  {session.reasons.length > 0 && <strong className="error">À vérifier : {session.reasons.join(', ')}</strong>}
+                                  {session.reasons.length > 0 && <span className="tag surface-warning"><StatusIcon name="warning" /> À vérifier : {session.reasons.join(', ')}</span>}
                                 </div>
-                              ))}
+                                );
+                              })}
                             </td>
                           );
                         })}
@@ -839,7 +849,7 @@ export function ProgramsPanel() {
         <div>
           <details style={{ marginBottom: '1rem' }}>
             <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Modèle du formulaire</summary>
-            {formSettingsLoadError && <div className="error" role="alert">{formSettingsLoadError} <button type="button" className="link small" disabled={formSettingsLoading} onClick={() => { void loadFormSettings(); }}>{formSettingsLoading ? 'Chargement…' : 'Réessayer'}</button></div>}
+            {formSettingsLoadError && <div className="status-message surface-danger" role="alert"><StatusIcon name="error" /> {formSettingsLoadError} <button type="button" className="link small" disabled={formSettingsLoading} onClick={() => { void loadFormSettings(); }}>{formSettingsLoading ? 'Chargement…' : 'Réessayer'}</button></div>}
             <div className="grid2" style={{ marginTop: '0.75rem' }}>
               <label>Établissement<input className="text" disabled={!formSettingsLoaded || formSettingsSaving} value={formSettings.institution} onChange={(event) => updateFormSetting('institution', event.target.value)} /></label>
               <label>Année universitaire par défaut<input className="text" disabled={!formSettingsLoaded || formSettingsSaving} value={formSettings.academicYear} onChange={(event) => updateFormSetting('academicYear', event.target.value)} /></label>
@@ -853,7 +863,7 @@ export function ProgramsPanel() {
             {settingsMessage && <span className="ok"> {settingsMessage}</span>}
           </details>
           {programs && programs.length > 1 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1rem', padding: '0.5rem 0.75rem', background: '#f8fafc', borderRadius: '6px' }}>
+            <div className="active-program-bar surface-neutral">
               <span style={{ fontWeight: 600, fontSize: '13px' }}>Programme actif :</span>
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                 {programs.map((p) => (
@@ -879,8 +889,8 @@ export function ProgramsPanel() {
                 const unresolved = conflicts.filter((conflict) => conflict.sessions.some((session) => session.programId === activeProgram.id || session.programCode === activeProgram.code));
                 const unassigned = activeProgram.sessions.filter((session) => session.roomUnassigned).length;
                 return (unresolved.length || unassigned) ? (
-                  <p role="alert" className="warning">
-                    {unresolved.length ? `${unresolved.length} conflit${unresolved.length > 1 ? 's' : ''} non résolu${unresolved.length > 1 ? 's' : ''}. ` : ''}
+                  <p role="alert" className="status-message surface-warning">
+                    <StatusIcon name="warning" /> {unresolved.length ? `${unresolved.length} conflit${unresolved.length > 1 ? 's' : ''} non résolu${unresolved.length > 1 ? 's' : ''}. ` : ''}
                     {unassigned ? `${unassigned} salle${unassigned > 1 ? 's' : ''} à rechercher. ` : ''}
                     Vous pouvez exporter quand même.
                   </p>
