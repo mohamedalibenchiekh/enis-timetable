@@ -25,6 +25,7 @@ et ce projet adhère au [Versionnement sémantique](https://semver.org/lang/fr/)
 - L’import signale clairement le nom saisi, annonce l’analyse et affiche un rapport d’analyse plus lisible en mode sombre avec des avertissements et erreurs mieux repérés.
 - La gestion des mastères affiche maintenant ses conflits, ses avertissements et ses cellules importées de façon lisible dans les deux thèmes, avec un texte noir ou blanc choisi automatiquement selon la couleur d’origine et des icônes claires pour les actions de vérification.
 - L’enregistrement des emplois du temps dans un dossier refuse désormais les chemins suspects, pour éviter d’écrire des fichiers en dehors du dossier choisi.
+- L’interface principale est plus aérée et plus facile à parcourir, avec des boutons mieux ordonnés et des panneaux plus lisibles, sans changer l’export Word.
 
 ---
 

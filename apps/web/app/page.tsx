@@ -110,7 +110,7 @@ export default function Home() {
       <a className="skip-link" href="#contenu">Aller au contenu</a>
       <aside className="side">
         <h1>Emplois du temps</h1>
-        <button className="primary wide" onClick={() => { setImportMode('new'); setActiveTab('schedule'); }}>+ Importer</button>
+        <button className="secondary wide" onClick={() => { setImportMode('new'); setActiveTab('schedule'); }}>+ Importer</button>
         <button className="secondary wide" onClick={() => { setImportMode(null); setActiveTab('masters'); }}>Mastères</button>
         <ul className="tlist">
           {items?.map((t) => (
@@ -178,14 +178,14 @@ export default function Home() {
                 </p>
               </div>
               <div className="actions">
-                <a className="primary btn" href={api.docxUrl(sel.id, day, activeProfileId ?? undefined)}>Télécharger le document du jour</a>
-                <a className="btn" href={api.zipUrl(sel.id, activeProfileId ?? undefined)}>Tous les jours (.zip)</a>
-                {typeof window !== 'undefined' && window.enis && <button onClick={exportToFolder}>Enregistrer dans un dossier…</button>}
+                <a className="btn primary" href={api.docxUrl(sel.id, day, activeProfileId ?? undefined)}>Télécharger le document du jour</a>
+                <a className="btn secondary" href={api.zipUrl(sel.id, activeProfileId ?? undefined)}>Tous les jours (.zip)</a>
+                {typeof window !== 'undefined' && window.enis && <button className="secondary" onClick={exportToFolder}>Enregistrer dans un dossier…</button>}
               </div>
             </div>
             {status && <p className="ok">{status}</p>}
 
-            <div className="tabs view-tabs" role="group" aria-label="Vue de l’emploi du temps">
+            <div className="tabs view-tabs shell-tabs" role="group" aria-label="Vue de l’emploi du temps">
               <button aria-pressed={activeTab === 'schedule'} className={activeTab === 'schedule' ? 'on' : ''} onClick={() => setActiveTab('schedule')}>Emploi du temps</button>
               <button aria-pressed={activeTab === 'changes'} className={activeTab === 'changes' ? 'on' : ''} onClick={() => setActiveTab('changes')}>Changements</button>
               <button aria-pressed={activeTab === 'names'} className={activeTab === 'names' ? 'on' : ''} onClick={() => setActiveTab('names')}>Noms</button>
@@ -196,7 +196,7 @@ export default function Home() {
             </div>
             {activeTab === 'schedule' ? (
               <>
-                <div className="tabs day-tabs" role="group" aria-label="Jours">
+                <div className="tabs day-tabs shell-tabs" role="group" aria-label="Jours">
                   {sel.days.map((d, i) => <button key={d} aria-pressed={i === day} className={i === day ? 'on' : ''} onClick={() => setDay(i)}>{d}</button>)}
                 </div>
                 {highlightCells && highlightCells.size > 0 && (
