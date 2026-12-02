@@ -258,8 +258,8 @@ Conformément à la consigne, les constats visuels et d’accessibilité déjà 
 - **Correctif proposé :** ajouter un état `busy` + libellé `Enregistrement…` sur `exportToFolder` et `Sauvegarde`, et entourer `remove()` d’un `try/catch` avec statut de confirmation.
 - **Effort :** `S`
 
-#### M5 — Modale Mastère : reste ouverte après enregistrement + créneaux codés en dur dans l’éditeur — [Observé]
-- **Preuve :** `apps/web/components/ProgramEditorGrid.tsx:15-22,190-192` (**observé :** `after_save_modal_still_open: true`).
+#### M5 — Modale Mastère : reste ouverte après enregistrement + créneaux codés en dur dans l’éditeur — [Observé / Inféré]
+- **Preuve :** `apps/web/components/ProgramEditorGrid.tsx:15-22,190-192` (**observé :** `after_save_modal_still_open: true` ; **inféré :** `SLOTS` codé en dur au lieu de `program.slots`).
 - **Impact :** après avoir cliqué `Enregistrer les modifications` dans la modale de séance, celle-ci reste ouverte (l’utilisateur pense parfois que l’enregistrement n’a pas abouti et reclique) ; les créneaux personnalisés issus d’une référence FET ne s’affichent pas dans la grille de l’éditeur.
 - **Correctif proposé :** proposer `Enregistrer et fermer` (ou fermer automatiquement la modale sur succès en affichant le bandeau vert au-dessus de la grille) et lire `program.slots` au lieu de la constante `SLOTS` (sans toucher à l’année `2026-2027`, qui est imposée par la règle métier).
 - **Effort :** `S`
