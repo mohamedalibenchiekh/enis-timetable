@@ -3,7 +3,7 @@
 **Date :** 2 décembre 2026  
 **Branche :** `docs/ux-audit` (créée depuis `main` à jour)  
 **Statut :** audit uniquement — aucun code d’application ni modèle Word modifié.  
-**Référentiels utilisés :** `.agents/skills/ui-ux-pro-max`, `.agents/skills/web-design-guidelines`, `.gemini/config/skills/antigravity-design-expert` (voir note de cadrage ci-dessous) et `docs/design/MASTER.md`.
+**Référentiels utilisés :** `.agents/skills/ui-ux-pro-max`, `.agents/skills/web-design-guidelines` et `docs/design/MASTER.md`.
 
 ---
 
@@ -28,7 +28,7 @@ Conformément à la consigne, les constats visuels et d’accessibilité déjà 
 - **Profil utilisateur :** responsable administratif ou enseignant non-développeur chargé de produire rapidement des emplois du temps Word (`.docx`) justes en début de semestre ou lors de mises à jour urgentes en cours de semestre.
 - **Environnement supposé :** application de bureau Electron sous Windows (1280×800 ou fenêtre ≥ 900×600), interface en français, exports FET (HTML, CSV, PDF) et fichiers Word/PDF de mastères.
 - **Données et confidentialité :** `ENIS_PRIVATE_DATA` n’a pas été lu ; aucun nom réel de personne ne figure dans cet audit. Les observations dynamiques reposent sur les jeux d’essai synthétiques du dépôt (`apps/api/test/fixtures/`) et sur des fichiers synthétiques anonymisés.
-- **Cadrage des compétences :** `ui-ux-pro-max` et `web-design-guidelines` guident la prévention de perte de données, la clarté des états et la récupération sur erreur. Pour `antigravity-design-expert`, son esthétique spatiale 3D/glassmorphisme et animations scroll-driven est volontairement écartée afin de respecter `docs/design/MASTER.md` (« Calm, not marketing »), tout en retenant sa discipline d’exécution : transitions douces respectant `prefers-reduced-motion` et factorisation en composants modaux réutilisables (au lieu de `window.prompt` / `window.confirm`).
+- **Cadrage des compétences :** `ui-ux-pro-max` et `web-design-guidelines` guident la prévention de perte de données, la clarté des états, la récupération sur erreur, les transitions respectant `prefers-reduced-motion` et l’usage de composants modaux accessibles réutilisables (au lieu de `window.prompt` / `window.confirm`), dans le respect de `docs/design/MASTER.md` (« Calm, not marketing »).
 
 ### 1.3 Méthode d’observation
 
@@ -83,7 +83,7 @@ Conformément à la consigne, les constats visuels et d’accessibilité déjà 
 | Feedback de progression | Aucun indicateur pendant la génération de `.docx` (`<a class="btn">` direct) ni pendant `Enregistrer dans un dossier…` (`page.tsx:81-91`, pas d’état `busy` → risque de double-clic). |
 | Perte de modifications | **Observé :** modifier des options (ex. `Enseignant + groupe`) puis replier `Options du document Word` ou changer de profil dans la liste déroulante **efface silencieusement** les modifications non enregistrées (`OptionsPanel.tsx:33-36`). Le bouton `Enregistrer` est tout en bas d’un formulaire de > 1000 px sans barre collante ni indicateur « non enregistré ». |
 | Mémorisation des choix | Le profil actif (`activeProfileId` dans `page.tsx:35`) **n’est pas mémorisé** après rechargement ou aller-retour vers `Sauvegardes` / `Aide`, et lorsque le panneau d’options est replié, rien dans `.titlebar` n’indique quel profil va être exporté. |
-| Confirmation destructive | Supprimer un profil ou un emploi du temps utilise `window.confirm()` natif sans annulation possible. Renommer un profil utilise `window.prompt()` (`OptionsPanel.tsx:85`), qui **échoue dans Electron**. |
+| Confirmation destructive | Supprimer un profil ou un emploi du temps utilise `window.confirm()` (qui permet d’annuler avant confirmation, mais reste une boîte système peu intégrée visuellement et pour l’accessibilité, sans possibilité de revenir en arrière/*undo* après suppression). Renommer un profil utilise `window.prompt()` (`OptionsPanel.tsx:85`), qui **échoue dans Electron**. |
 
 ### Parcours 4 — Importer une nouvelle version et comparer les changements
 
@@ -133,7 +133,7 @@ Conformément à la consigne, les constats visuels et d’accessibilité déjà 
 | Critère UX | Constat |
 | --- | --- |
 | Ergonomie de vérification (Étape 2) | **Très dense :** chaque cellule de l’étape `2. Vérification` empile 10 champs + boutons inline (`ProgramsPanel.tsx:576-788`). Les boutons `Confirmer ce nom` / `Confirmer cette salle` appellent `window.prompt()` (`lines 768, 780`), **cassés dans Electron**. |
-| Année et créneaux codés en dur | `Année retenue : 2026-2027` (`ProgramsPanel.tsx:502`) et `Année 2026-2027` (`ProgramEditorGrid.tsx:431`) ainsi que `SLOTS` (`ProgramEditorGrid.tsx:15-22`) sont codés en dur au lieu de lire les valeurs du programme. |
+| Créneaux codés en dur dans l’éditeur | `SLOTS` (`ProgramEditorGrid.tsx:15-22`) est codé en dur au lieu de lire `program.slots`, ce qui masque les libellés issus d’un emploi du temps de référence personnalisé *(l’année `2026-2027` affichée à `ProgramsPanel.tsx:502` et `ProgramEditorGrid.tsx:431` reflète en revanche la règle métier actuelle imposée par `programs.service.ts:147`)*. |
 | Comportement incohérent du dépôt | Dans `ProgramsPanel.tsx:448`, choisir des fichiers via le bouton **remplace** la sélection, alors que glisser-déposer **ajoute** à la liste (`line 438`) et ignore silencieusement les extensions non `.docx`/`.pdf`. |
 | Modale d’édition & perte d’édits | **Observé :** modifier des champs dans la modale `Modifier la séance` puis appuyer sur `Échap` ou cliquer hors de la modale **ferme sans avertissement et perd les modifications** (`ProgramEditorGrid.tsx:643-652`). Après `Enregistrer les modifications`, la modale **reste ouverte** (`after_save_modal_still_open: true`) sans bouton « Enregistrer et fermer », laissant l’utilisateur vérifier s’il doit encore fermer manuellement. |
 | Édition de `Modèle du formulaire` | Caché dans `<details>` sous l’onglet `Éditeur de programme` (`ProgramsPanel.tsx:850`), avec risque de perte si l’on change d’onglet sans cliquer `Enregistrer le modèle`. |
@@ -258,10 +258,10 @@ Conformément à la consigne, les constats visuels et d’accessibilité déjà 
 - **Correctif proposé :** ajouter un état `busy` + libellé `Enregistrement…` sur `exportToFolder` et `Sauvegarde`, et entourer `remove()` d’un `try/catch` avec statut de confirmation.
 - **Effort :** `S`
 
-#### M5 — Modale Mastère : reste ouverte après enregistrement + créneaux/année codés en dur — [Observé]
-- **Preuve :** `apps/web/components/ProgramEditorGrid.tsx:15-22,190-192,431` (**observé :** `after_save_modal_still_open: true`) et `ProgramsPanel.tsx:502` (`Année retenue : 2026-2027` codée en dur).
-- **Impact :** après avoir cliqué `Enregistrer les modifications` dans la modale de séance, celle-ci reste ouverte (l’utilisateur pense parfois que l’enregistrement n’a pas abouti et reclique) ; les horaires personnalisés ou années autres que `2026-2027` ne s’affichent pas correctement dans la grille.
-- **Correctif proposé :** proposer `Enregistrer et fermer` (ou fermer automatiquement la modale sur succès en affichant le bandeau vert au-dessus de la grille) et lire `program.academicYear` et `program.slots` au lieu des constantes.
+#### M5 — Modale Mastère : reste ouverte après enregistrement + créneaux codés en dur dans l’éditeur — [Observé]
+- **Preuve :** `apps/web/components/ProgramEditorGrid.tsx:15-22,190-192` (**observé :** `after_save_modal_still_open: true`).
+- **Impact :** après avoir cliqué `Enregistrer les modifications` dans la modale de séance, celle-ci reste ouverte (l’utilisateur pense parfois que l’enregistrement n’a pas abouti et reclique) ; les créneaux personnalisés issus d’une référence FET ne s’affichent pas dans la grille de l’éditeur.
+- **Correctif proposé :** proposer `Enregistrer et fermer` (ou fermer automatiquement la modale sur succès en affichant le bandeau vert au-dessus de la grille) et lire `program.slots` au lieu de la constante `SLOTS` (sans toucher à l’année `2026-2027`, qui est imposée par la règle métier).
 - **Effort :** `S`
 
 #### M6 — Redirection automatique vers `/nouveautes/` 1,5 s après ouverture & absence d’état « vérification… » des mises à jour — [Inféré]
