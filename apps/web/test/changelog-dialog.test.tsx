@@ -78,6 +78,15 @@ describe('ChangelogDialog', () => {
     expect(screen.queryByRole('button', { name: 'Compris' })).toBeNull();
   });
 
+  it('renders in normal flow (not a fixed modal) when onDismiss is absent', () => {
+    render(<ChangelogDialog entries={SAMPLE_ENTRIES} />);
+    expect(document.querySelector('.cl-backdrop')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Fermer' })).toBeNull();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.getAttribute('aria-modal')).toBe('false');
+    expect(dialog.className).toContain('cl-dialog--inline');
+  });
+
   it('calls onDismiss when backdrop is clicked', () => {
     const onDismiss = vi.fn();
     render(<ChangelogDialog entries={SAMPLE_ENTRIES} onDismiss={onDismiss} />);
@@ -93,6 +102,21 @@ describe('ChangelogDialog', () => {
     const closeBtn = screen.getByRole('button', { name: 'Fermer' });
     fireEvent.click(closeBtn);
     expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it('calls onDismiss when Escape is pressed in dialog mode', () => {
+    const onDismiss = vi.fn();
+    render(<ChangelogDialog entries={SAMPLE_ENTRIES} onDismiss={onDismiss} />);
+    const dialog = screen.getByRole('dialog');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it('does not close on Escape in normal flow mode', () => {
+    render(<ChangelogDialog entries={SAMPLE_ENTRIES} />);
+    const dialog = screen.getByRole('dialog');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
   it('renders "Aucune note de version disponible." for empty entries', () => {
@@ -164,6 +188,37 @@ describe('ChangelogPanel – post-update modal flow', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Compris' }));
       expect(mockLocation.href).toBe('/');
+    } finally {
+      Object.defineProperty(window, 'location', { value: originalLocation, configurable: true, writable: true });
+    }
+  });
+
+  it('renders in normal flow with return link when opened without upTo', async () => {
+    const entries: ChangelogEntry[] = [
+      { version: '1.5.0', date: '2026-12-01', sections: [{ title: 'Ajouté', items: ['Feature 1.5'] }] },
+      { version: '1.4.0', date: '2026-11-26', sections: [{ title: 'Ajouté', items: ['Feature 1.4'] }] },
+    ];
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => entries,
+    }));
+
+    const originalLocation = window.location;
+    const mockLocation = { ...originalLocation, search: '', href: 'http://localhost/nouveautes/' };
+    Object.defineProperty(window, 'location', { value: mockLocation, configurable: true, writable: true });
+
+    try {
+      render(<ChangelogPanel />);
+      await waitFor(() => {
+        expect(screen.getByText('Version 1.5.0')).toBeTruthy();
+      });
+
+      expect(screen.queryByRole('button', { name: 'Compris' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Fermer' })).toBeNull();
+      expect(document.querySelector('.cl-backdrop')).toBeNull();
+      expect(screen.getByRole('dialog').getAttribute('aria-modal')).toBe('false');
+      expect(screen.getByRole('dialog').className).toContain('cl-dialog--inline');
     } finally {
       Object.defineProperty(window, 'location', { value: originalLocation, configurable: true, writable: true });
     }
