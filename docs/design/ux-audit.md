@@ -221,10 +221,10 @@ Conformément à la consigne, les constats visuels et d’accessibilité déjà 
 - **Correctif proposé :** afficher un message d’erreur clair listant les fichiers refusés et les formats attendus dès la sélection/dépôt, et permettre de retirer un fichier fautif directement depuis le rapport d’analyse.
 - **Effort :** `S`
 
-#### E5 — Profil d’export actif oublié au rechargement et invisible quand les options sont repliées — [Inféré]
-- **Preuve :** `apps/web/app/page.tsx:35,48-51,169-185,208`. `activeProfileId` vit uniquement en mémoire React ; `titlebar` n’affiche aucun indicateur de profil actif ; `api.listProfiles()` échoue silencieusement (`line 50`).
-- **Impact :** l’utilisateur sélectionne un profil (ex. « Affichage »), replie les options ou consulte `/aide/`, puis exporte sans se rendre compte qu’il génère de nouveau le profil par défaut.
-- **Correctif proposé :** mémoriser `activeProfileId` dans `localStorage` (ou paramètre d’URL) avec repli sur `defaultId`, afficher un badge ou sélecteur compact « Profil : … » près des boutons d’export quand il existe > 1 profil, et signaler l’erreur si `listProfiles()` échoue.
+#### E5 — Profil d’export actif oublié au rechargement/navigation et invisible quand les options sont repliées — [Inféré]
+- **Preuve :** `apps/web/app/page.tsx:35,48-51,169-185,208`. `activeProfileId` vit uniquement en mémoire React ; `showOptions` masque seulement le panneau sans réinitialiser `activeProfileId`, mais un rechargement ou un aller-retour vers `/aide/` ou `/sauvegardes/` réinitialise l’état sur `defaultId` ; `titlebar` n’affiche aucun indicateur du profil actif ; `api.listProfiles()` échoue silencieusement (`line 50`).
+- **Impact :** deux problèmes distincts : (1) si l’utilisateur sélectionne un profil (ex. « Affichage ») puis replie les options, ce profil reste actif mais rien près des boutons d’export n’indique lequel va être utilisé ; (2) s’il consulte `/aide/`, `/sauvegardes/` ou relance l’application, son choix est réinitialisé au profil par défaut à son insu.
+- **Correctif proposé :** mémoriser `activeProfileId` dans `localStorage` (ou paramètre d’URL) avec repli sur `defaultId` pour survivre aux navigations/rechargements, afficher un badge ou sélecteur compact « Profil : … » près des boutons d’export quand il existe > 1 profil (même options repliées), et signaler l’erreur si `listProfiles()` échoue.
 - **Effort :** `S`
 
 ---
@@ -239,8 +239,8 @@ Conformément à la consigne, les constats visuels et d’accessibilité déjà 
 
 #### M2 — Doublons silencieux à l’import FET — [Observé]
 - **Preuve :** `apps/api/src/timetables/timetables.service.ts:128-134`. **Observé :** `[J2_duplicate] sidebar_items_after_dup: ["▸ Fixture test data","Fixture test data"]`.
-- **Impact :** réimporter par mégarde le même dossier crée des entrées indiscernables dans la barre latérale le même jour, exposant à exporter une ancienne version par erreur.
-- **Correctif proposé :** détecter un emploi du temps récent portant le même nom / même `generatedAt` et demander à l’utilisateur s’il souhaite « Créer une nouvelle version liée », « Remplacer les fichiers existants » ou « Importer en tant que copie ».
+- **Impact :** réimporter par mégarde le même dossier (ou soumettre deux requêtes concurrentes) crée des entrées indiscernables dans la barre latérale le même jour, exposant à exporter une ancienne version par erreur.
+- **Correctif proposé :** rendre la détection de doublon et la création atomiques en base (empreinte stable du lot importé protégée par une contrainte d’unicité ou une clé d’idempotence en transaction) afin d’éviter toute course entre imports concurrents ; en cas de lot identique déjà présent, demander explicitement à l’utilisateur s’il souhaite « Créer une nouvelle version liée », « Remplacer les fichiers existants » ou « Importer en tant que copie » (avec contournement explicite de l’empreinte uniquement sur choix confirmé).
 - **Effort :** `M`
 
 #### M3 — Erreurs techniques en anglais ou chemins système exposés aux utilisateurs — [Observé]
