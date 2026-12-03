@@ -10,15 +10,15 @@ const SAMPLE_ENTRIES: ChangelogEntry[] = [
     version: '1.4.0',
     date: '2026-11-26',
     sections: [
-      { title: 'Ajout├⌐', items: ['Nouvelle fonctionnalit├⌐ **A**'] },
-      { title: 'Corrig├⌐', items: ['Correction du bogue B'] },
+      { title: 'Ajouté', items: ['Nouvelle fonctionnalité **A**'] },
+      { title: 'Corrigé', items: ['Correction du bogue B'] },
     ],
   },
   {
     version: '1.3.0',
     date: '2026-11-01',
     sections: [
-      { title: 'Modifi├⌐', items: ['Comportement C modifi├⌐'] },
+      { title: 'Modifié', items: ['Comportement C modifié'] },
     ],
   },
 ];
@@ -37,9 +37,9 @@ describe('ChangelogDialog', () => {
 
   it('renders section titles and items', () => {
     render(<ChangelogDialog entries={SAMPLE_ENTRIES} />);
-    expect(screen.getByText('Ajout├⌐')).toBeTruthy();
-    expect(screen.getByText('Corrig├⌐')).toBeTruthy();
-    expect(screen.getByText('Modifi├⌐')).toBeTruthy();
+    expect(screen.getByText('Ajouté')).toBeTruthy();
+    expect(screen.getByText('Corrigé')).toBeTruthy();
+    expect(screen.getByText('Modifié')).toBeTruthy();
     expect(screen.getByText('Correction du bogue B')).toBeTruthy();
     const strong = document.querySelector('strong');
     expect(Array.from(document.querySelectorAll('.cl-item strong')).some((el) => el.textContent === 'A')).toBe(true);
@@ -53,7 +53,7 @@ describe('ChangelogDialog', () => {
         date: '2026-11-27',
         sections: [
           {
-            title: 'Corrig├⌐',
+            title: 'Corrigé',
             items: ['Test <img src=x onerror=alert(1)> avec **gras**'],
           },
         ],
@@ -145,7 +145,7 @@ describe('ChangelogDialog', () => {
     // Icon spans are aria-hidden; the title text is still visible
     const sections = document.querySelectorAll('.cl-section-title');
     const texts = Array.from(sections).map((el) => el.textContent ?? '');
-    expect(texts.some((t) => t.includes('Ajout├⌐'))).toBe(true);
+    expect(texts.some((t) => t.includes('Ajouté'))).toBe(true);
   });
 
   it('has role=dialog and aria-modal', () => {
@@ -162,7 +162,7 @@ describe('ChangelogDialog', () => {
   });
 });
 
-describe('ChangelogPanel ΓÇô post-update modal flow', () => {
+describe('ChangelogPanel – post-update modal flow', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -170,9 +170,9 @@ describe('ChangelogPanel ΓÇô post-update modal flow', () => {
 
   it('filters entries in (since, upTo] and navigates to / when "Compris" is clicked', async () => {
     const entries: ChangelogEntry[] = [
-      { version: '1.5.0', date: '2026-12-01', sections: [{ title: 'Ajout├⌐', items: ['Feature 1.5'] }] },
-      { version: '1.4.0', date: '2026-11-26', sections: [{ title: 'Ajout├⌐', items: ['Feature 1.4'] }] },
-      { version: '1.3.0', date: '2026-11-01', sections: [{ title: 'Corrig├⌐', items: ['Fix 1.3'] }] },
+      { version: '1.5.0', date: '2026-12-01', sections: [{ title: 'Ajouté', items: ['Feature 1.5'] }] },
+      { version: '1.4.0', date: '2026-11-26', sections: [{ title: 'Ajouté', items: ['Feature 1.4'] }] },
+      { version: '1.3.0', date: '2026-11-01', sections: [{ title: 'Corrigé', items: ['Fix 1.3'] }] },
     ];
 
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
@@ -202,8 +202,8 @@ describe('ChangelogPanel ΓÇô post-update modal flow', () => {
 
   it('renders in normal flow (not a modal) when opened without upTo', async () => {
     const entries: ChangelogEntry[] = [
-      { version: '1.5.0', date: '2026-12-01', sections: [{ title: 'Ajout├⌐', items: ['Feature 1.5'] }] },
-      { version: '1.4.0', date: '2026-11-26', sections: [{ title: 'Ajout├⌐', items: ['Feature 1.4'] }] },
+      { version: '1.5.0', date: '2026-12-01', sections: [{ title: 'Ajouté', items: ['Feature 1.5'] }] },
+      { version: '1.4.0', date: '2026-11-26', sections: [{ title: 'Ajouté', items: ['Feature 1.4'] }] },
     ];
 
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
