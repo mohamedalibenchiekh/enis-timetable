@@ -156,11 +156,8 @@ describe('NamesPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Alias save failed'));
     expect(aliasSaves).toHaveLength(1);
-
-    fireEvent.click(add);
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Nom tel qu’il apparaît dans le fichier' }), { target: { value: 'Enseignant de test' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Nom canonique à utiliser' }), { target: { value: 'Enseignant validé' } });
+    expect(screen.getByRole('dialog')).not.toBeNull();
+    expect((screen.getByRole('textbox', { name: 'Nom canonique à utiliser' }) as HTMLInputElement).value).toBe('Enseignant validé');
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(aliasSaves).toEqual([
       { kind: 'teacher', aliasName: 'Enseignant de test', canonicalName: 'Enseignant validé' },
@@ -185,6 +182,27 @@ describe('NamesPanel', () => {
       { kind: 'teacher', aliasName: 'Enseignant de test', canonicalName: 'Enseignant validé' },
       { kind: 'teacher', aliasName: 'Alias source test', canonicalName: 'Alias corrigé' },
     ]));
+  });
+
+  it('validates alias length and control characters before saving', async () => {
+    const { fetchMock } = installNamesApi();
+    render(<NamesPanel id="fixture-id" onSaved={vi.fn()} />);
+    const add = (await screen.findAllByRole('button', { name: 'Ajouter un alias' }))[0];
+    fireEvent.click(add);
+    const aliasName = await screen.findByRole('textbox', { name: 'Nom tel qu’il apparaît dans le fichier' });
+    fireEvent.change(aliasName, { target: { value: 'a'.repeat(256) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(screen.getByRole('alert').textContent).toBe('Le nom ne peut pas dépasser 255 caractères.');
+
+    fireEvent.change(aliasName, { target: { value: 'Alias test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    const canonicalName = await screen.findByRole('textbox', { name: 'Nom canonique à utiliser' });
+    fireEvent.change(canonicalName, { target: { value: 'Nom\u0001invalide' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(screen.getByRole('alert').textContent).toBe('Le nom ne peut pas contenir de caractères de contrôle.');
+    expect(fetchMock.mock.calls.some(([url, init]) =>
+      String(url).endsWith('/programs/aliases') && init?.method === 'POST',
+    )).toBe(false);
   });
 
   it('filters by pending display names and preserves drafts when rows are hidden', async () => {

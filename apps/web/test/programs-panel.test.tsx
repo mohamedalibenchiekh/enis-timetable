@@ -104,6 +104,15 @@ describe('ProgramsPanel', () => {
 
   it('confirms teacher and room aliases through the dialog and does not save on cancel', async () => {
     const { fetchMock } = installApi();
+    const originalFetch = fetchMock.getMockImplementation()!;
+    let failFirstAliasSave = true;
+    fetchMock.mockImplementation(async (input, init) => {
+      if (String(input).endsWith('/programs/aliases') && init?.method === 'POST' && failFirstAliasSave) {
+        failFirstAliasSave = false;
+        return response({ message: 'Alias save failed' }, 500);
+      }
+      return originalFetch(input, init);
+    });
     render(<ProgramsPanel />);
     const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]')!;
     fireEvent.change(fileInput, { target: { files: [new File(['docx'], 'master.docx')] } });
@@ -120,6 +129,10 @@ describe('ProgramsPanel', () => {
     const teacherEdit = await screen.findByRole('textbox', { name: 'Nom canonique de l’enseignant' });
     fireEvent.change(teacherEdit, { target: { value: 'Enseignant confirmé' } });
     fireEvent.submit(teacherEdit.closest('form')!);
+    expect((await screen.findByRole('alert')).textContent).toBe('Alias save failed');
+    expect((teacherEdit as HTMLInputElement).value).toBe('Enseignant confirmé');
+    expect(screen.getByRole('dialog')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) =>
       String(url).endsWith('/programs/aliases') &&
       init?.method === 'POST' &&
@@ -134,7 +147,7 @@ describe('ProgramsPanel', () => {
     const aliasesBeforeRoomSave = fetchMock.mock.calls.filter(([url, init]) =>
       String(url).endsWith('/programs/aliases') && init?.method === 'POST',
     ).length;
-    expect(aliasesBeforeRoomSave).toBe(1);
+    expect(aliasesBeforeRoomSave).toBe(2);
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Confirmer cette salle' })[0]);
     const roomEdit = await screen.findByRole('textbox', { name: 'Nom canonique de la salle' });
@@ -142,7 +155,12 @@ describe('ProgramsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(fetchMock.mock.calls.filter(([url, init]) =>
       String(url).endsWith('/programs/aliases') && init?.method === 'POST',
-    )).toHaveLength(2));
+    )).toHaveLength(3));
+    expect(fetchMock.mock.calls.some(([url, init]) =>
+      String(url).endsWith('/programs/aliases') &&
+      init?.method === 'POST' &&
+      String(init.body) === JSON.stringify({ kind: 'room', aliasName: 'A01', canonicalName: 'A 0-1' }),
+    )).toBe(true);
   });
 
   it('retries a failed form-settings load and disables edits while saving', async () => {

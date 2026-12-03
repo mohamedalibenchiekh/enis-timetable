@@ -4,6 +4,7 @@ import { api, Conflict, MastersFormSettings, ProgramAnalysis, ProgramSession, Sa
 import { ProgramEditorGrid, readableTextColor } from './ProgramEditorGrid';
 import { GlobalConflictsPanel } from './GlobalConflictsPanel';
 import { StatusIcon } from './StatusIcon';
+import { validateProgramAliasName } from '@/lib/program-alias-validation';
 import { TextPromptDialog } from './TextPromptDialog';
 
 const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
@@ -245,12 +246,8 @@ export function ProgramsPanel() {
   };
 
   const confirmAlias = async (kind: 'teacher' | 'room', aliasName: string, canonicalName: string) => {
-    try {
-      await api.saveProgramAlias({ kind, aliasName, canonicalName });
-      setMessage('Alias enregistré pour les prochains imports.');
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    await api.saveProgramAlias({ kind, aliasName, canonicalName });
+    setMessage('Alias enregistré pour les prochains imports.');
   };
 
   const commitListDraft = (field: 'teachers' | 'tags', sessionIndex: number) => {
@@ -943,11 +940,12 @@ export function ProgramsPanel() {
         label={aliasPrompt?.kind === 'room' ? 'Nom canonique de la salle' : 'Nom canonique de l’enseignant'}
         defaultValue={aliasPrompt?.defaultValue ?? ''}
         resetKey={aliasPrompt?.kind}
+        validate={validateProgramAliasName}
         onSubmit={async (canonicalName) => {
           if (!aliasPrompt) return;
           const { kind, aliasName } = aliasPrompt;
-          setAliasPrompt(null);
           await confirmAlias(kind, aliasName, canonicalName);
+          setAliasPrompt(null);
         }}
         onCancel={() => setAliasPrompt(null)}
       />

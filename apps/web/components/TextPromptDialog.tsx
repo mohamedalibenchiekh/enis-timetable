@@ -164,7 +164,7 @@ export function TextPromptDialog({
     }
     setSubmitting(true);
     submittingRef.current = true;
-    void Promise.resolve(onSubmit(trimmed)).then(
+    void Promise.resolve().then(() => onSubmit(trimmed)).then(
       () => {
         setSubmitting(false);
         submittingRef.current = false;
@@ -180,7 +180,7 @@ export function TextPromptDialog({
   return createPortal(
     <div
       className="prompt-backdrop"
-      onMouseDown={(event) => {
+      onClick={(event) => {
         if (event.target === event.currentTarget && !submittingRef.current) cancelRef.current();
       }}
     >

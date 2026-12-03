@@ -88,8 +88,8 @@ export function OptionsPanel({ profiles, activeProfileId, onProfilesChange, onAc
       setRenameOpen(false);
       return;
     }
-    await run(() => api.updateProfile(profile.id, { name }));
-    setRenameOpen(false);
+    const state = await run(() => api.updateProfile(profile.id, { name }));
+    if (state) setRenameOpen(false);
   };
   const setDefault = () => void run(() => api.updateProfile(profile.id, { isDefault: true }), 'Profil par défaut mis à jour');
   const removeProfile = () => {

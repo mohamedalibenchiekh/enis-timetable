@@ -18,8 +18,8 @@ function DialogHarness({ onSubmit, onCancel }: {
         label="Libellé"
         defaultValue="Valeur initiale"
         validate={(value) => value === 'incorrect' ? 'Cette valeur est refusée.' : null}
-        onSubmit={(value) => {
-          onSubmit(value);
+        onSubmit={async (value) => {
+          await onSubmit(value);
           setOpen(false);
         }}
         onCancel={() => {
@@ -81,5 +81,72 @@ describe('TextPromptDialog', () => {
     expect(onCancel).toHaveBeenCalledOnce();
     expect(onSubmit).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it.each(['Annuler', 'backdrop'] as const)('cancels with %s without submitting and restores focus', async (target) => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const onCancel = vi.fn();
+    render(<DialogHarness onSubmit={onSubmit} onCancel={onCancel} />);
+    const trigger = screen.getByRole('button', { name: 'Ouvrir' });
+    await user.click(trigger);
+    await screen.findByRole('dialog', { name: 'Modifier le libellé' });
+
+    if (target === 'Annuler') {
+      await user.click(screen.getByRole('button', { name: 'Annuler' }));
+    } else {
+      await user.click(screen.getByRole('dialog').parentElement!);
+    }
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('restores the default value when reopened after editing and canceling', async () => {
+    const user = userEvent.setup();
+    render(<DialogHarness onSubmit={vi.fn()} onCancel={vi.fn()} />);
+    const trigger = screen.getByRole('button', { name: 'Ouvrir' });
+    await user.click(trigger);
+    const input = await screen.findByRole('textbox', { name: 'Libellé' });
+    await user.clear(input);
+    await user.type(input, 'Valeur modifiée');
+    await user.click(screen.getByRole('button', { name: 'Annuler' }));
+
+    await user.click(trigger);
+    const reopened = await screen.findByRole('textbox', { name: 'Libellé' });
+    expect((reopened as HTMLInputElement).value).toBe('Valeur initiale');
+  });
+
+  it('shows rejected submissions inline and keeps the dialog enabled for retry', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn().mockRejectedValue(new Error('Enregistrement impossible.'));
+    render(<DialogHarness onSubmit={onSubmit} onCancel={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Ouvrir' }));
+    const input = await screen.findByRole('textbox', { name: 'Libellé' });
+    await user.clear(input);
+    await user.type(input, 'Valeur à conserver');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Enregistrement impossible.');
+    expect(screen.getByRole('dialog')).not.toBeNull();
+    expect(input).toHaveProperty('disabled', false);
+    expect(input).toHaveProperty('value', 'Valeur à conserver');
+    expect(onSubmit).toHaveBeenCalledOnce();
+  });
+
+  it('handles a synchronous submit exception without locking cancellation', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn(() => { throw new Error('Erreur synchrone.'); });
+    const onCancel = vi.fn();
+    render(<DialogHarness onSubmit={onSubmit} onCancel={onCancel} />);
+    await user.click(screen.getByRole('button', { name: 'Ouvrir' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Erreur synchrone.');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(onCancel).toHaveBeenCalledOnce();
   });
 });

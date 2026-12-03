@@ -1,6 +1,7 @@
 'use client';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, NameCategory, NameEntry, NameList, NamesImportSummary, ProgramAlias } from '@/lib/api';
+import { validateProgramAliasName } from '@/lib/program-alias-validation';
 import { TextPromptDialog } from './TextPromptDialog';
 
 type Drafts = Record<string, string>;
@@ -87,15 +88,11 @@ export function NamesPanel({ id, onSaved }: { id: string; onSaved: () => void })
       return;
     }
 
-    const { kind, aliasName } = aliasPrompt;
+    const { kind, aliasName, intent } = aliasPrompt;
+    await api.saveProgramAlias({ kind, aliasName, canonicalName: value });
     setAliasPrompt(null);
-    try {
-      await api.saveProgramAlias({ kind, aliasName, canonicalName: value });
-      await reloadAliases();
-      setStatus(aliasPrompt.intent === 'add' ? 'Alias enregistré' : 'Alias actualisé');
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    await reloadAliases();
+    setStatus(intent === 'add' ? 'Alias enregistré' : 'Alias actualisé');
   };
 
   const removeAlias = async (kind: 'teacher' | 'room', alias: ProgramAlias) => {
@@ -314,6 +311,7 @@ export function NamesPanel({ id, onSaved }: { id: string; onSaved: () => void })
           : 'Nom canonique à utiliser'}
         defaultValue={aliasPrompt?.step === 'canonical-name' ? aliasPrompt.defaultValue : ''}
         resetKey={aliasPrompt?.step}
+        validate={validateProgramAliasName}
         onSubmit={submitAliasPrompt}
         onCancel={() => setAliasPrompt(null)}
       />

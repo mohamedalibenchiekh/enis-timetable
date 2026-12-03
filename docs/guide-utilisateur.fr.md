@@ -106,7 +106,7 @@ Un **profil** est un ensemble nommé d’options du document Word. Le profil act
 3. Utilisez **[renommer]**, **[définir par défaut]** ou **[supprimer]** pour gérer le profil sélectionné.
 4. Pour créer une variante, saisissez un nom dans le champ à côté de **[+ nouveau profil]** puis sélectionnez ce bouton. Le nouveau profil copie les options du profil actif.
 
-La saisie d’un nom de profil ou d’un alias ouvre une fenêtre dédiée. Sélectionnez **[Enregistrer]** ou appuyez sur **Entrée** pour valider ; **[Annuler]** ou **Échap** ferme la fenêtre sans modifier la valeur.
+La modification du nom d’un profil ou la saisie d’un alias ouvre une fenêtre dédiée. Pour créer un profil, utilisez le champ situé à côté de **[+ nouveau profil]**. Sélectionnez **[Enregistrer]** ou appuyez sur **Entrée** pour valider ; **[Annuler]** ou **Échap** ferme la fenêtre sans modifier la valeur.
 
 **Résultat attendu :** le profil choisi est utilisé pour l’aperçu et les prochains documents. Le profil par défaut est utilisé quand aucun profil n’est explicitement sélectionné.
 
