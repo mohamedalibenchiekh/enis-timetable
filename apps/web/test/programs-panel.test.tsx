@@ -9,7 +9,7 @@ const timetable = (id: string, name: string, count: number): Timetable => ({
   slots: slots.slice(0, count), rooms: [], files: [], createdAt: '2026-01-01',
 });
 const session = (id: string, slot: number) => ({
-  id, day: 0, slot, slotSpan: 1, daySpan: 1, title: `Matière ${slot}`, code: 'MAT', teachers: ['Prof Benali'], teacherKeys: ['prof benali'],
+  id, day: 0, slot, slotSpan: 1, daySpan: 1, title: `Matière ${slot}`, code: 'MAT', teachers: ['Enseignant test'], teacherKeys: ['enseignant test'],
   room: 'A01', roomUnassigned: false, locationNote: '', frequency: '', tags: ['TD'], customTime: null, color: null,
   note: '', rawText: 'Texte source', confidence: 1, reasons: [], source: 'docx' as const,
 });
@@ -33,6 +33,7 @@ function installApi() {
       savedPayload = JSON.parse(String(init.body)) as { program: ProgramAnalysis; mode: string };
       return response({ ...savedPayload.program, id: 'saved-id', revision: 1, isCurrent: true, createdAt: '', updatedAt: '' });
     }
+    if (url === '/api/programs/aliases' && init?.method === 'POST') return response({ ok: true });
     if (url === '/api/programs/analyze') return response([analysis]);
     if (url === '/api/programs') return response([]);
     throw new Error(`Unexpected request: ${init?.method ?? 'GET'} ${url}`);
@@ -99,6 +100,49 @@ describe('ProgramsPanel', () => {
       : response([])));
     render(<ProgramsPanel />);
     expect((await screen.findByRole('alert')).textContent).toContain('Programmes temporarily unavailable');
+  });
+
+  it('confirms teacher and room aliases through the dialog and does not save on cancel', async () => {
+    const { fetchMock } = installApi();
+    render(<ProgramsPanel />);
+    const fileInput = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(fileInput, { target: { files: [new File(['docx'], 'master.docx')] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Analyser les fichiers' }));
+
+    const teacherButton = await screen.findAllByRole('button', { name: 'Confirmer ce nom' });
+    fireEvent.click(teacherButton[0]);
+    const teacherName = await screen.findByRole('textbox', { name: 'Nom canonique de l’enseignant' });
+    expect((teacherName as HTMLInputElement).value).toBe('Enseignant test');
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(fetchMock.mock.calls.some(([url, init]) => String(url).endsWith('/programs/aliases') && init?.method === 'POST')).toBe(false);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Confirmer ce nom' })[0]);
+    const teacherEdit = await screen.findByRole('textbox', { name: 'Nom canonique de l’enseignant' });
+    fireEvent.change(teacherEdit, { target: { value: 'Enseignant confirmé' } });
+    fireEvent.submit(teacherEdit.closest('form')!);
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) =>
+      String(url).endsWith('/programs/aliases') &&
+      init?.method === 'POST' &&
+      String(init.body) === JSON.stringify({ kind: 'teacher', aliasName: 'Enseignant test', canonicalName: 'Enseignant confirmé' }),
+    )).toBe(true));
+
+    const roomButton = screen.getAllByRole('button', { name: 'Confirmer cette salle' })[0];
+    fireEvent.click(roomButton);
+    const roomName = await screen.findByRole('textbox', { name: 'Nom canonique de la salle' });
+    expect((roomName as HTMLInputElement).value).toBe('A01');
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    const aliasesBeforeRoomSave = fetchMock.mock.calls.filter(([url, init]) =>
+      String(url).endsWith('/programs/aliases') && init?.method === 'POST',
+    ).length;
+    expect(aliasesBeforeRoomSave).toBe(1);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Confirmer cette salle' })[0]);
+    const roomEdit = await screen.findByRole('textbox', { name: 'Nom canonique de la salle' });
+    fireEvent.change(roomEdit, { target: { value: 'A 0-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url, init]) =>
+      String(url).endsWith('/programs/aliases') && init?.method === 'POST',
+    )).toHaveLength(2));
   });
 
   it('retries a failed form-settings load and disables edits while saving', async () => {

@@ -4,11 +4,13 @@ import { api, Conflict, MastersFormSettings, ProgramAnalysis, ProgramSession, Sa
 import { ProgramEditorGrid, readableTextColor } from './ProgramEditorGrid';
 import { GlobalConflictsPanel } from './GlobalConflictsPanel';
 import { StatusIcon } from './StatusIcon';
+import { TextPromptDialog } from './TextPromptDialog';
 
 const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
 const CONFLICTS_STALE_WARNING = 'Les conflits doivent être vérifiés à nouveau après modification des enseignants ou salles.';
 const listDraftKey = (program: number, session: number, field: 'teachers' | 'tags') => `${program}:${session}:${field}`;
 const parseList = (value: string) => value.split(',').map((part) => part.trim()).filter(Boolean);
+type AliasPrompt = { kind: 'teacher' | 'room'; aliasName: string; defaultValue: string };
 const teacherKey = (name: string) =>
   [
     ...new Set(
@@ -79,6 +81,7 @@ export function ProgramsPanel() {
   const [formSettingsLoadError, setFormSettingsLoadError] = useState('');
   const [formSettingsSaving, setFormSettingsSaving] = useState(false);
   const [settingsMessage, setSettingsMessage] = useState('');
+  const [aliasPrompt, setAliasPrompt] = useState<AliasPrompt | null>(null);
 
   const current = analyses[selected];
   const existing = useMemo(
@@ -764,10 +767,7 @@ export function ProgramsPanel() {
                                       key={name}
                                       className="link review-action"
                                       style={{ color: actionColor }}
-                                      onClick={() => {
-                                        const canonical = prompt('Nom canonique de l’enseignant :', name);
-                                        if (canonical) void confirmAlias('teacher', name, canonical);
-                                      }}
+                                      onClick={() => setAliasPrompt({ kind: 'teacher', aliasName: name, defaultValue: name })}
                                     >
                                       Confirmer ce nom
                                     </button>
@@ -776,10 +776,11 @@ export function ProgramsPanel() {
                                     <button
                                       className="link review-action"
                                       style={{ color: actionColor }}
-                                      onClick={() => {
-                                        const canonical = prompt('Nom canonique de la salle :', session.room ?? '');
-                                        if (canonical) void confirmAlias('room', session.room ?? '', canonical);
-                                      }}
+                                      onClick={() => setAliasPrompt({
+                                        kind: 'room',
+                                        aliasName: session.room ?? '',
+                                        defaultValue: session.room ?? '',
+                                      })}
                                     >
                                       Confirmer cette salle
                                     </button>
@@ -936,6 +937,20 @@ export function ProgramsPanel() {
           onRefresh={reloadConflicts}
         />
       )}
+      <TextPromptDialog
+        open={aliasPrompt !== null}
+        title={aliasPrompt?.kind === 'room' ? 'Confirmer le nom de la salle' : 'Confirmer le nom de l’enseignant'}
+        label={aliasPrompt?.kind === 'room' ? 'Nom canonique de la salle' : 'Nom canonique de l’enseignant'}
+        defaultValue={aliasPrompt?.defaultValue ?? ''}
+        resetKey={aliasPrompt?.kind}
+        onSubmit={async (canonicalName) => {
+          if (!aliasPrompt) return;
+          const { kind, aliasName } = aliasPrompt;
+          setAliasPrompt(null);
+          await confirmAlias(kind, aliasName, canonicalName);
+        }}
+        onCancel={() => setAliasPrompt(null)}
+      />
     </section>
   );
 }

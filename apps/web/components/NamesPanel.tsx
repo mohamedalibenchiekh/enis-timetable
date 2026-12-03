@@ -1,8 +1,12 @@
 'use client';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, NameCategory, NameEntry, NameList, NamesImportSummary, ProgramAlias } from '@/lib/api';
+import { TextPromptDialog } from './TextPromptDialog';
 
 type Drafts = Record<string, string>;
+type AliasPrompt =
+  | { intent: 'add'; step: 'alias-name'; kind: 'teacher' | 'room' }
+  | { intent: 'add' | 'edit'; step: 'canonical-name'; kind: 'teacher' | 'room'; aliasName: string; defaultValue: string };
 
 const draftKey = (kind: NameCategory, key: string) => `${kind}:${key}`;
 const normalizeForCompare = (value: string) =>
@@ -26,6 +30,7 @@ export function NamesPanel({ id, onSaved }: { id: string; onSaved: () => void })
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [aliases, setAliases] = useState<{ rooms: ProgramAlias[]; teachers: ProgramAlias[] } | null>(null);
+  const [aliasPrompt, setAliasPrompt] = useState<AliasPrompt | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const reload = useCallback(async () => {
@@ -53,22 +58,44 @@ export function NamesPanel({ id, onSaved }: { id: string; onSaved: () => void })
   const reloadAliases = useCallback(() => api.listProgramAliases().then(setAliases).catch((e: unknown) => setError((e as Error).message)), []);
   useEffect(() => { void reloadAliases(); }, [reloadAliases]);
 
-  const addAlias = async (kind: 'teacher' | 'room') => {
+  const addAlias = (kind: 'teacher' | 'room') => {
     setError('');
-    const aliasName = window.prompt('Nom tel qu’il apparaît dans le fichier :');
-    if (!aliasName) return;
-    const canonicalName = window.prompt('Nom canonique à utiliser :', aliasName);
-    if (!canonicalName) return;
-    try { await api.saveProgramAlias({ kind, aliasName, canonicalName }); await reloadAliases(); setStatus('Alias enregistré'); }
-    catch (e) { setError((e as Error).message); }
+    setAliasPrompt({ intent: 'add', step: 'alias-name', kind });
   };
 
-  const editAlias = async (kind: 'teacher' | 'room', alias: ProgramAlias) => {
+  const editAlias = (kind: 'teacher' | 'room', alias: ProgramAlias) => {
     setError('');
-    const canonicalName = window.prompt('Nom canonique à utiliser :', alias.canonicalName);
-    if (!canonicalName) return;
-    try { await api.saveProgramAlias({ kind, aliasName: alias.aliasName, canonicalName }); await reloadAliases(); setStatus('Alias actualisé'); }
-    catch (e) { setError((e as Error).message); }
+    setAliasPrompt({
+      intent: 'edit',
+      step: 'canonical-name',
+      kind,
+      aliasName: alias.aliasName,
+      defaultValue: alias.canonicalName,
+    });
+  };
+
+  const submitAliasPrompt = async (value: string) => {
+    if (!aliasPrompt) return;
+    if (aliasPrompt.step === 'alias-name') {
+      setAliasPrompt({
+        intent: 'add',
+        step: 'canonical-name',
+        kind: aliasPrompt.kind,
+        aliasName: value,
+        defaultValue: value,
+      });
+      return;
+    }
+
+    const { kind, aliasName } = aliasPrompt;
+    setAliasPrompt(null);
+    try {
+      await api.saveProgramAlias({ kind, aliasName, canonicalName: value });
+      await reloadAliases();
+      setStatus(aliasPrompt.intent === 'add' ? 'Alias enregistré' : 'Alias actualisé');
+    } catch (e) {
+      setError((e as Error).message);
+    }
   };
 
   const removeAlias = async (kind: 'teacher' | 'room', alias: ProgramAlias) => {
@@ -277,6 +304,19 @@ export function NamesPanel({ id, onSaved }: { id: string; onSaved: () => void })
           <button onClick={cancel} disabled={busy}>Annuler</button>
         </div>
       )}
+      <TextPromptDialog
+        open={aliasPrompt !== null}
+        title={aliasPrompt?.step === 'alias-name'
+          ? 'Ajouter un alias'
+          : aliasPrompt?.intent === 'add' ? 'Nom canonique de l’alias' : 'Modifier l’alias'}
+        label={aliasPrompt?.step === 'alias-name'
+          ? 'Nom tel qu’il apparaît dans le fichier'
+          : 'Nom canonique à utiliser'}
+        defaultValue={aliasPrompt?.step === 'canonical-name' ? aliasPrompt.defaultValue : ''}
+        resetKey={aliasPrompt?.step}
+        onSubmit={submitAliasPrompt}
+        onCancel={() => setAliasPrompt(null)}
+      />
     </section>
   );
 }

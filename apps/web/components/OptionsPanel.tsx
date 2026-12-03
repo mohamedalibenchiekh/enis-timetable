@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, ExportOptions, ExportProfilesState } from '@/lib/api';
+import { TextPromptDialog } from './TextPromptDialog';
 
 const PRESETS: { id: string; label: string; template: string }[] = [
   { id: 'teacher', label: 'Enseignant seulement', template: '{teacher}' },
@@ -22,6 +23,7 @@ export function OptionsPanel({ profiles, activeProfileId, onProfilesChange, onAc
   const [error, setError] = useState('');
   const [newName, setNewName] = useState('');
   const [busy, setBusy] = useState(false);
+  const [renameOpen, setRenameOpen] = useState(false);
   // Latest editor state, mirrored into refs so async responses can detect
   // edits or profile switches that happened while a request was in flight.
   const oRef = useRef<ExportOptions | null>(null);
@@ -81,9 +83,13 @@ export function OptionsPanel({ profiles, activeProfileId, onProfilesChange, onAc
       setNewName('');
     }
   };
-  const renameProfile = () => {
-    const name = prompt('Nom du profil', profile.name);
-    if (name && name.trim() && name.trim() !== profile.name) void run(() => api.updateProfile(profile.id, { name: name.trim() }));
+  const renameProfile = async (name: string) => {
+    if (name === profile.name) {
+      setRenameOpen(false);
+      return;
+    }
+    await run(() => api.updateProfile(profile.id, { name }));
+    setRenameOpen(false);
   };
   const setDefault = () => void run(() => api.updateProfile(profile.id, { isDefault: true }), 'Profil par défaut mis à jour');
   const removeProfile = () => {
@@ -109,7 +115,7 @@ export function OptionsPanel({ profiles, activeProfileId, onProfilesChange, onAc
         <select value={profile.id} disabled={busy} onChange={(e) => onActiveProfileChange(e.target.value)} aria-label="Profil actif">
           {profiles.profiles.map((p) => <option key={p.id} value={p.id}>{p.name}{p.id === profiles.defaultId ? ' (défaut)' : ''}</option>)}
         </select>
-        <button className="link" onClick={renameProfile}>renommer</button>
+        <button className="link" onClick={() => setRenameOpen(true)}>renommer</button>
         {profile.id !== profiles.defaultId && <button className="link" onClick={setDefault}>définir par défaut</button>}
         <button className="link danger" onClick={removeProfile}>supprimer</button>
       </div>
@@ -199,6 +205,15 @@ export function OptionsPanel({ profiles, activeProfileId, onProfilesChange, onAc
 
       {error && <p className="error">{error}</p>}
       <div><button className="primary" disabled={busy} onClick={save}>Enregistrer</button> {msg && <span className="ok">{msg}</span>}</div>
+      <TextPromptDialog
+        open={renameOpen}
+        title="Renommer le profil"
+        label="Nom du profil"
+        defaultValue={profile.name}
+        resetKey={profile.id}
+        onSubmit={renameProfile}
+        onCancel={() => setRenameOpen(false)}
+      />
     </div>
   );
 }
