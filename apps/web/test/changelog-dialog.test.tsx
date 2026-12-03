@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ChangelogDialog } from '../components/ChangelogDialog';
 import { ChangelogPanel } from '../components/ChangelogPanel';
+import NouveautesPage from '../app/nouveautes/page';
 import type { ChangelogEntry } from '../components/ChangelogDialog';
 
 const SAMPLE_ENTRIES: ChangelogEntry[] = [
@@ -9,15 +10,15 @@ const SAMPLE_ENTRIES: ChangelogEntry[] = [
     version: '1.4.0',
     date: '2026-11-26',
     sections: [
-      { title: 'Ajouté', items: ['Nouvelle fonctionnalité **A**'] },
-      { title: 'Corrigé', items: ['Correction du bogue B'] },
+      { title: 'Ajout├⌐', items: ['Nouvelle fonctionnalit├⌐ **A**'] },
+      { title: 'Corrig├⌐', items: ['Correction du bogue B'] },
     ],
   },
   {
     version: '1.3.0',
     date: '2026-11-01',
     sections: [
-      { title: 'Modifié', items: ['Comportement C modifié'] },
+      { title: 'Modifi├⌐', items: ['Comportement C modifi├⌐'] },
     ],
   },
 ];
@@ -36,9 +37,9 @@ describe('ChangelogDialog', () => {
 
   it('renders section titles and items', () => {
     render(<ChangelogDialog entries={SAMPLE_ENTRIES} />);
-    expect(screen.getByText('Ajouté')).toBeTruthy();
-    expect(screen.getByText('Corrigé')).toBeTruthy();
-    expect(screen.getByText('Modifié')).toBeTruthy();
+    expect(screen.getByText('Ajout├⌐')).toBeTruthy();
+    expect(screen.getByText('Corrig├⌐')).toBeTruthy();
+    expect(screen.getByText('Modifi├⌐')).toBeTruthy();
     expect(screen.getByText('Correction du bogue B')).toBeTruthy();
     const strong = document.querySelector('strong');
     expect(Array.from(document.querySelectorAll('.cl-item strong')).some((el) => el.textContent === 'A')).toBe(true);
@@ -52,7 +53,7 @@ describe('ChangelogDialog', () => {
         date: '2026-11-27',
         sections: [
           {
-            title: 'Corrigé',
+            title: 'Corrig├⌐',
             items: ['Test <img src=x onerror=alert(1)> avec **gras**'],
           },
         ],
@@ -82,9 +83,9 @@ describe('ChangelogDialog', () => {
     render(<ChangelogDialog entries={SAMPLE_ENTRIES} />);
     expect(document.querySelector('.cl-backdrop')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Fermer' })).toBeNull();
-    const dialog = screen.getByRole('dialog');
-    expect(dialog.getAttribute('aria-modal')).toBe('false');
-    expect(dialog.className).toContain('cl-dialog--inline');
+    const region = screen.getByRole('region', { name: 'Journal des modifications' });
+    expect(region.getAttribute('aria-modal')).toBeNull();
+    expect(region.className).toContain('cl-dialog--inline');
   });
 
   it('calls onDismiss when backdrop is clicked', () => {
@@ -96,7 +97,7 @@ describe('ChangelogDialog', () => {
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
-  it('calls onDismiss when close × button is clicked', () => {
+  it('calls onDismiss when close button is clicked', () => {
     const onDismiss = vi.fn();
     render(<ChangelogDialog entries={SAMPLE_ENTRIES} onDismiss={onDismiss} />);
     const closeBtn = screen.getByRole('button', { name: 'Fermer' });
@@ -112,11 +113,17 @@ describe('ChangelogDialog', () => {
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
-  it('does not close on Escape in normal flow mode', () => {
+  it('does not trap focus or change focus on Escape in normal flow mode', () => {
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    outside.focus();
     render(<ChangelogDialog entries={SAMPLE_ENTRIES} />);
-    const dialog = screen.getByRole('dialog');
-    fireEvent.keyDown(dialog, { key: 'Escape' });
-    expect(screen.getByRole('dialog')).toBeTruthy();
+    const region = screen.getByRole('region', { name: 'Journal des modifications' });
+    expect(region.contains(document.activeElement)).toBe(false);
+    fireEvent.keyDown(region, { key: 'Escape' });
+    expect(document.activeElement).toBe(outside);
+    expect(region.contains(document.activeElement)).toBe(false);
+    outside.remove();
   });
 
   it('renders "Aucune note de version disponible." for empty entries', () => {
@@ -138,7 +145,7 @@ describe('ChangelogDialog', () => {
     // Icon spans are aria-hidden; the title text is still visible
     const sections = document.querySelectorAll('.cl-section-title');
     const texts = Array.from(sections).map((el) => el.textContent ?? '');
-    expect(texts.some((t) => t.includes('Ajouté'))).toBe(true);
+    expect(texts.some((t) => t.includes('Ajout├⌐'))).toBe(true);
   });
 
   it('has role=dialog and aria-modal', () => {
@@ -155,7 +162,7 @@ describe('ChangelogDialog', () => {
   });
 });
 
-describe('ChangelogPanel – post-update modal flow', () => {
+describe('ChangelogPanel ΓÇô post-update modal flow', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
@@ -163,9 +170,9 @@ describe('ChangelogPanel – post-update modal flow', () => {
 
   it('filters entries in (since, upTo] and navigates to / when "Compris" is clicked', async () => {
     const entries: ChangelogEntry[] = [
-      { version: '1.5.0', date: '2026-12-01', sections: [{ title: 'Ajouté', items: ['Feature 1.5'] }] },
-      { version: '1.4.0', date: '2026-11-26', sections: [{ title: 'Ajouté', items: ['Feature 1.4'] }] },
-      { version: '1.3.0', date: '2026-11-01', sections: [{ title: 'Corrigé', items: ['Fix 1.3'] }] },
+      { version: '1.5.0', date: '2026-12-01', sections: [{ title: 'Ajout├⌐', items: ['Feature 1.5'] }] },
+      { version: '1.4.0', date: '2026-11-26', sections: [{ title: 'Ajout├⌐', items: ['Feature 1.4'] }] },
+      { version: '1.3.0', date: '2026-11-01', sections: [{ title: 'Corrig├⌐', items: ['Fix 1.3'] }] },
     ];
 
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
@@ -193,10 +200,10 @@ describe('ChangelogPanel – post-update modal flow', () => {
     }
   });
 
-  it('renders in normal flow with return link when opened without upTo', async () => {
+  it('renders in normal flow (not a modal) when opened without upTo', async () => {
     const entries: ChangelogEntry[] = [
-      { version: '1.5.0', date: '2026-12-01', sections: [{ title: 'Ajouté', items: ['Feature 1.5'] }] },
-      { version: '1.4.0', date: '2026-11-26', sections: [{ title: 'Ajouté', items: ['Feature 1.4'] }] },
+      { version: '1.5.0', date: '2026-12-01', sections: [{ title: 'Ajout├⌐', items: ['Feature 1.5'] }] },
+      { version: '1.4.0', date: '2026-11-26', sections: [{ title: 'Ajout├⌐', items: ['Feature 1.4'] }] },
     ];
 
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
@@ -217,8 +224,41 @@ describe('ChangelogPanel – post-update modal flow', () => {
       expect(screen.queryByRole('button', { name: 'Compris' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Fermer' })).toBeNull();
       expect(document.querySelector('.cl-backdrop')).toBeNull();
-      expect(screen.getByRole('dialog').getAttribute('aria-modal')).toBe('false');
-      expect(screen.getByRole('dialog').className).toContain('cl-dialog--inline');
+      const region = screen.getByRole('region', { name: 'Journal des modifications' });
+      expect(region.getAttribute('aria-modal')).toBeNull();
+      expect(region.className).toContain('cl-dialog--inline');
+    } finally {
+      Object.defineProperty(window, 'location', { value: originalLocation, configurable: true, writable: true });
+    }
+  });
+});
+
+
+describe('NouveautesPage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('renders return link and page heading in normal flow', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => SAMPLE_ENTRIES,
+    }));
+
+    const originalLocation = window.location;
+    const mockLocation = { ...originalLocation, search: '', href: 'http://localhost/nouveautes/' };
+    Object.defineProperty(window, 'location', { value: mockLocation, configurable: true, writable: true });
+
+    try {
+      render(<NouveautesPage />);
+      await waitFor(() => {
+        expect(screen.getByText('Version 1.4.0')).toBeTruthy();
+      });
+
+      expect(screen.getByRole('heading', { level: 1, name: 'Nouveautés' })).toBeTruthy();
+      expect(screen.getByRole('link', { name: '← Retour aux emplois du temps' }).getAttribute('href')).toBe('/');
+      expect(screen.getByRole('region', { name: 'Journal des modifications' }).className).toContain('cl-dialog--inline');
     } finally {
       Object.defineProperty(window, 'location', { value: originalLocation, configurable: true, writable: true });
     }

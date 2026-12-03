@@ -160,8 +160,8 @@ export function ChangelogDialog({ entries, currentVersion, onDismiss }: Changelo
       <div
         ref={dialogRef}
         className={`cl-dialog${isModal ? '' : ' cl-dialog--inline'}`}
-        role="dialog"
-        aria-modal={isModal ? 'true' : 'false'}
+        role={isModal ? 'dialog' : 'region'}
+        aria-modal={isModal ? 'true' : undefined}
         aria-labelledby="cl-title"
       >
         <div className="cl-header">

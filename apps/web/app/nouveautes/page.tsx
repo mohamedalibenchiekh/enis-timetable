@@ -8,6 +8,7 @@ export default function NouveautesPage() {
           ← Retour aux emplois du temps
         </a>
       </div>
+      <h1 style={{ fontSize: '20px', marginBottom: '16px' }}>Nouveautés</h1>
       <ChangelogPanel />
     </main>
   );
