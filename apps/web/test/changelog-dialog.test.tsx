@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ChangelogDialog } from '../components/ChangelogDialog';
 import { ChangelogPanel } from '../components/ChangelogPanel';
+import NouveautesPage from '../app/nouveautes/page';
 import type { ChangelogEntry } from '../components/ChangelogDialog';
 
 const SAMPLE_ENTRIES: ChangelogEntry[] = [
@@ -78,6 +79,15 @@ describe('ChangelogDialog', () => {
     expect(screen.queryByRole('button', { name: 'Compris' })).toBeNull();
   });
 
+  it('renders in normal flow (not a fixed modal) when onDismiss is absent', () => {
+    render(<ChangelogDialog entries={SAMPLE_ENTRIES} />);
+    expect(document.querySelector('.cl-backdrop')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Fermer' })).toBeNull();
+    const region = screen.getByRole('region', { name: 'Journal des modifications' });
+    expect(region.getAttribute('aria-modal')).toBeNull();
+    expect(region.className).toContain('cl-dialog--inline');
+  });
+
   it('calls onDismiss when backdrop is clicked', () => {
     const onDismiss = vi.fn();
     render(<ChangelogDialog entries={SAMPLE_ENTRIES} onDismiss={onDismiss} />);
@@ -87,12 +97,33 @@ describe('ChangelogDialog', () => {
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
-  it('calls onDismiss when close × button is clicked', () => {
+  it('calls onDismiss when close button is clicked', () => {
     const onDismiss = vi.fn();
     render(<ChangelogDialog entries={SAMPLE_ENTRIES} onDismiss={onDismiss} />);
     const closeBtn = screen.getByRole('button', { name: 'Fermer' });
     fireEvent.click(closeBtn);
     expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it('calls onDismiss when Escape is pressed in dialog mode', () => {
+    const onDismiss = vi.fn();
+    render(<ChangelogDialog entries={SAMPLE_ENTRIES} onDismiss={onDismiss} />);
+    const dialog = screen.getByRole('dialog');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it('does not trap focus or change focus on Escape in normal flow mode', () => {
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    outside.focus();
+    render(<ChangelogDialog entries={SAMPLE_ENTRIES} />);
+    const region = screen.getByRole('region', { name: 'Journal des modifications' });
+    expect(region.contains(document.activeElement)).toBe(false);
+    fireEvent.keyDown(region, { key: 'Escape' });
+    expect(document.activeElement).toBe(outside);
+    expect(region.contains(document.activeElement)).toBe(false);
+    outside.remove();
   });
 
   it('renders "Aucune note de version disponible." for empty entries', () => {
@@ -164,6 +195,70 @@ describe('ChangelogPanel – post-update modal flow', () => {
 
       fireEvent.click(screen.getByRole('button', { name: 'Compris' }));
       expect(mockLocation.href).toBe('/');
+    } finally {
+      Object.defineProperty(window, 'location', { value: originalLocation, configurable: true, writable: true });
+    }
+  });
+
+  it('renders in normal flow (not a modal) when opened without upTo', async () => {
+    const entries: ChangelogEntry[] = [
+      { version: '1.5.0', date: '2026-12-01', sections: [{ title: 'Ajouté', items: ['Feature 1.5'] }] },
+      { version: '1.4.0', date: '2026-11-26', sections: [{ title: 'Ajouté', items: ['Feature 1.4'] }] },
+    ];
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => entries,
+    }));
+
+    const originalLocation = window.location;
+    const mockLocation = { ...originalLocation, search: '', href: 'http://localhost/nouveautes/' };
+    Object.defineProperty(window, 'location', { value: mockLocation, configurable: true, writable: true });
+
+    try {
+      render(<ChangelogPanel />);
+      await waitFor(() => {
+        expect(screen.getByText('Version 1.5.0')).toBeTruthy();
+      });
+
+      expect(screen.queryByRole('button', { name: 'Compris' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Fermer' })).toBeNull();
+      expect(document.querySelector('.cl-backdrop')).toBeNull();
+      const region = screen.getByRole('region', { name: 'Journal des modifications' });
+      expect(region.getAttribute('aria-modal')).toBeNull();
+      expect(region.className).toContain('cl-dialog--inline');
+    } finally {
+      Object.defineProperty(window, 'location', { value: originalLocation, configurable: true, writable: true });
+    }
+  });
+});
+
+
+describe('NouveautesPage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('renders return link and page heading in normal flow', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => SAMPLE_ENTRIES,
+    }));
+
+    const originalLocation = window.location;
+    const mockLocation = { ...originalLocation, search: '', href: 'http://localhost/nouveautes/' };
+    Object.defineProperty(window, 'location', { value: mockLocation, configurable: true, writable: true });
+
+    try {
+      render(<NouveautesPage />);
+      await waitFor(() => {
+        expect(screen.getByText('Version 1.4.0')).toBeTruthy();
+      });
+
+      expect(screen.getByRole('heading', { level: 1, name: 'Nouveautés' })).toBeTruthy();
+      expect(screen.getByRole('link', { name: '← Retour aux emplois du temps' }).getAttribute('href')).toBe('/');
+      expect(screen.getByRole('region', { name: 'Journal des modifications' }).className).toContain('cl-dialog--inline');
     } finally {
       Object.defineProperty(window, 'location', { value: originalLocation, configurable: true, writable: true });
     }

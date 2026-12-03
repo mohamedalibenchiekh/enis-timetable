@@ -101,8 +101,10 @@ export function ChangelogDialog({ entries, currentVersion, onDismiss }: Changelo
   const dialogRef = useRef<HTMLDivElement>(null);
   const dismissRef = useRef<HTMLButtonElement>(null);
 
-  // Focus trap
+  // Focus trap and Escape handling only for modal mode.
   useEffect(() => {
+    if (!onDismiss) return;
+    const dismiss = onDismiss;
     const el = dialogRef.current;
     if (!el) return;
     const focusable = el.querySelectorAll<HTMLElement>(
@@ -113,8 +115,8 @@ export function ChangelogDialog({ entries, currentVersion, onDismiss }: Changelo
     first?.focus();
 
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape' && onDismiss) {
-        onDismiss();
+      if (e.key === 'Escape') {
+        dismiss();
         return;
       }
       if (e.key === 'Tab') {
@@ -143,10 +145,12 @@ export function ChangelogDialog({ entries, currentVersion, onDismiss }: Changelo
       ? `Nouveautés de la version ${entries[0].version}`
       : 'Journal des modifications';
 
+  const isModal = Boolean(onDismiss);
+
   return (
     <>
       {/* Backdrop */}
-      {onDismiss && (
+      {isModal && (
         <div
           className="cl-backdrop"
           aria-hidden="true"
@@ -155,14 +159,14 @@ export function ChangelogDialog({ entries, currentVersion, onDismiss }: Changelo
       )}
       <div
         ref={dialogRef}
-        className="cl-dialog"
-        role="dialog"
-        aria-modal={onDismiss ? 'true' : 'false'}
+        className={`cl-dialog${isModal ? '' : ' cl-dialog--inline'}`}
+        role={isModal ? 'dialog' : 'region'}
+        aria-modal={isModal ? 'true' : undefined}
         aria-labelledby="cl-title"
       >
         <div className="cl-header">
           <h2 id="cl-title" className="cl-title">{title}</h2>
-          {onDismiss && (
+          {isModal && (
             <button
               className="cl-close-btn"
               onClick={onDismiss}
@@ -226,6 +230,15 @@ const DIALOG_CSS = `
   border-radius: 10px;
   box-shadow: 0 8px 32px rgba(0,0,0,.28);
   outline: none;
+}
+.cl-dialog--inline {
+  position: static;
+  top: auto; left: auto;
+  transform: none;
+  z-index: auto;
+  width: 100%;
+  max-height: none;
+  box-shadow: none;
 }
 .cl-header {
   display: flex; align-items: center; justify-content: space-between;
