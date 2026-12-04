@@ -15,7 +15,8 @@ test('imports a new version, compares changes, filters, highlights and exports',
       path.join(fixtureDir, 'FET_teachers_test.html'),
       path.join(fixtureDir, 'FET_groups_test.html'),
     ]);
-    let uploadResponse = page.waitForResponse((r) => r.url().includes('/api/timetables') && r.request().method() === 'POST');
+    let uploadResponse = page.waitForResponse((r) =>
+      new URL(r.url()).pathname === '/api/timetables' && r.request().method() === 'POST');
     await page.getByRole('button', { name: 'Importer', exact: true }).click();
     const v1 = await (await uploadResponse).json() as { id: string };
     ids.push(v1.id);
@@ -29,7 +30,8 @@ test('imports a new version, compares changes, filters, highlights and exports',
       path.join(v2Dir, 'FET_groups_v2.html'),
     ]);
     await page.getByLabel(/Nouvelle version de/).selectOption(v1.id);
-    uploadResponse = page.waitForResponse((r) => r.url().includes('/api/timetables') && r.request().method() === 'POST');
+    uploadResponse = page.waitForResponse((r) =>
+      new URL(r.url()).pathname === '/api/timetables' && r.request().method() === 'POST');
     await page.getByRole('button', { name: 'Importer', exact: true }).click();
     const v2 = await (await uploadResponse).json() as { id: string; previousTimetableId: string; comparison: { total: number } };
     ids.push(v2.id);
