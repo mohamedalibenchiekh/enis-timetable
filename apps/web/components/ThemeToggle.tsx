@@ -40,7 +40,7 @@ export function ThemeToggle() {
       applyTheme(systemTheme());
     };
     const handleStorage = (event: StorageEvent) => {
-      if (event.key !== 'enis-theme') return;
+      if (event.key !== 'enis-theme' && event.key !== null) return;
       preferenceRevision.current += 1;
       const nextTheme = isTheme(event.newValue)
         ? event.newValue
@@ -79,7 +79,7 @@ export function ThemeToggle() {
     } catch {
       // Theme changes still apply for the current session.
     }
-    void window.enis?.setTheme(nextTheme).catch((error: unknown) => {
+    void window.enis?.setTheme?.(nextTheme)?.catch((error: unknown) => {
       console.error(`Impossible d’enregistrer le thème : ${String(error)}`);
     });
   };

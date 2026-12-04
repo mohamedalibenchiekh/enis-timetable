@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import Home from '../app/page';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { DayGrid, ExportOptions, ExportProfilesState, Timetable } from '../lib/api';
 
 const css = fs.readFileSync(path.resolve(__dirname, '../app/globals.css'), 'utf8');
@@ -145,6 +146,28 @@ describe('primary controls per shell screen', () => {
       matches = false;
       listeners.forEach((listener) => listener({ matches } as MediaQueryListEvent));
       expect(document.documentElement.dataset.theme).toBe('light');
+
+      localStorage.setItem('enis-theme', 'dark');
+      window.dispatchEvent(new StorageEvent('storage', { key: 'enis-theme', newValue: 'dark' }));
+      await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
+      localStorage.clear();
+      window.dispatchEvent(new StorageEvent('storage', { key: null, newValue: null }));
+      await waitFor(() => expect(document.documentElement.dataset.theme).toBe('light'));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Clair' }).getAttribute('aria-pressed')).toBe('true'));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps local theme selection working with a preload that lacks setTheme', async () => {
+    localStorage.removeItem('enis-theme');
+    document.documentElement.removeAttribute('data-theme');
+    vi.stubGlobal('enis', {});
+    try {
+      render(<ThemeToggle />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Sombre' }));
+      expect(document.documentElement.dataset.theme).toBe('dark');
+      expect(localStorage.getItem('enis-theme')).toBe('dark');
     } finally {
       vi.unstubAllGlobals();
     }
