@@ -15,6 +15,7 @@ et ce projet adhère au [Versionnement sémantique](https://semver.org/lang/fr/)
 
 ### Ajouté
 
+- Le thème clair ou sombre peut maintenant être choisi dans la barre latérale, et ce choix est mémorisé.
 - Une proposition de charte graphique et un audit de l’interface sont disponibles pour guider les prochaines améliorations visuelles, sans changer l’apparence actuelle de l’application.
 
 ### Corrigé

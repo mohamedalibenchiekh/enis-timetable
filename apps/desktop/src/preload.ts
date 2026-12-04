@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { UpdateStatus } from './updater';
+import type { ThemePreference } from './theme-preference';
 
 const UPDATE_STATUS_NAMES: Record<UpdateStatus['status'], true> = {
   checking: true,
@@ -35,6 +36,8 @@ function isUpdateStatus(value: unknown): value is UpdateStatus {
 
 // Minimal, explicit bridge: the web UI never gets direct access to Node or the file system.
 contextBridge.exposeInMainWorld('enis', {
+  getTheme: (): Promise<ThemePreference | null> => ipcRenderer.invoke('get-theme'),
+  setTheme: (theme: ThemePreference): Promise<void> => ipcRenderer.invoke('set-theme', theme),
   chooseFolder: (): Promise<string | null> => ipcRenderer.invoke('choose-folder'),
   exportProgramPdf: (programId: string): Promise<string | null> => ipcRenderer.invoke('export-program-pdf', programId),
   showInFolder: (p: string): Promise<void> => ipcRenderer.invoke('show-in-folder', p),

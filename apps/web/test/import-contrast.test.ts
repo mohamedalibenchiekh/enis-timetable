@@ -19,8 +19,7 @@ function declarations(selector: string): Record<string, string> {
 
 function tokens(theme: 'light' | 'dark'): Record<string, string> {
   const base = declarationsFrom(css, ':root');
-  const darkMedia = css.match(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{([\s\S]*?)\n\}/m);
-  const darkBlock = darkMedia ? declarationsFrom(darkMedia[1], ':root') : {};
+  const darkBlock = declarationsFrom(css, "[data-theme='dark']");
   return theme === 'light' ? base : { ...base, ...darkBlock };
 }
 

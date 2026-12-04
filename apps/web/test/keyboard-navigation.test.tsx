@@ -139,7 +139,7 @@ describe('Tabs and sidebar keep their native semantics', () => {
     const views = screen.getByRole('group', { name: 'Vue de l’emploi du temps' });
     const viewButtons = within(views).getAllByRole('button');
     expect(viewButtons.map((button) => button.tagName)).toEqual(['BUTTON', 'BUTTON', 'BUTTON']);
-    expect(await tabUntil(() => document.activeElement === viewButtons[1])).toBe(true);
+    expect(await tabUntil(() => document.activeElement === viewButtons[1], 16)).toBe(true);
     await user.keyboard('{Enter}');
     expect(viewButtons[1].getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('link', { name: 'Sauvegardes' }).getAttribute('href')).toBe('/sauvegardes/');

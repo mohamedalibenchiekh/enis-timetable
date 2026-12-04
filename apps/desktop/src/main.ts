@@ -14,6 +14,7 @@ import { resolveUnder } from './safe-path';
 import { classifyStartupError } from './error-classifier';
 import { parseChangelog, entriesBetween, findEntry } from './changelog/parse';
 import { decideShowChangelog, readLastSeenVersion, writeLastSeenVersion } from './changelog/seen';
+import { isThemePreference, readThemePreference, writeThemePreference } from './theme-preference';
 
 let api: ChildProcess | null = null;
 let apiPort = 0;
@@ -370,6 +371,14 @@ ipcMain.handle('show-in-folder', (_event, ...args: unknown[]) => {
 ipcMain.handle('get-version', (_event, ...args: unknown[]) => {
   assertNoIpcArguments(args);
   return app.getVersion();
+});
+ipcMain.handle('get-theme', (_event, ...args: unknown[]) => {
+  assertNoIpcArguments(args);
+  return readThemePreference(app.getPath('userData'));
+});
+ipcMain.handle('set-theme', (_event, ...args: unknown[]) => {
+  if (args.length !== 1 || !isThemePreference(args[0])) throw new Error('Thème invalide.');
+  writeThemePreference(app.getPath('userData'), args[0]);
 });
 ipcMain.handle('get-update-status', (_event, ...args: unknown[]) => {
   assertNoIpcArguments(args);

@@ -4,9 +4,11 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import Home from '../app/page';
+import { ThemeToggle } from '../components/ThemeToggle';
 import { DayGrid, ExportOptions, ExportProfilesState, Timetable } from '../lib/api';
 
 const css = fs.readFileSync(path.resolve(__dirname, '../app/globals.css'), 'utf8');
+const changelogCss = fs.readFileSync(path.resolve(__dirname, '../components/ChangelogDialog.tsx'), 'utf8');
 
 function timetable(): Timetable {
   return {
@@ -82,9 +84,98 @@ describe('shell layout at 800 px', () => {
     expect(css).toMatch(/\.presets \.chip\.on\s*\{[\s\S]*?background:\s*var\(--color-selected\)/);
     expect(css).not.toMatch(/\.presets \.chip\.on\s*\{[\s\S]*?background:\s*var\(--accent\)/);
   });
+
+  it('applies the selected dark theme to guide and changelog surfaces', () => {
+    expect(css).toMatch(/\[data-theme='dark'\]\s+\.guide-shell\s*\{/);
+    expect(changelogCss).toMatch(/:root\[data-theme='dark'\]\s+\.cl-backdrop/);
+    expect(changelogCss).toMatch(/:root\[data-theme='dark'\]\s+\.cl-entry-summary/);
+    expect(css).not.toMatch(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*\.guide-shell/);
+    expect(changelogCss).not.toMatch(/@media\s*\(prefers-color-scheme:\s*dark\)/);
+  });
 });
 
 describe('primary controls per shell screen', () => {
+  it('switches themes and remembers the selected preference', async () => {
+    mockApi([]);
+    localStorage.removeItem('enis-theme');
+    document.documentElement.removeAttribute('data-theme');
+    const view = render(<Home />);
+
+    const darkButton = await screen.findByRole('button', { name: 'Sombre' });
+    await userEvent.click(darkButton);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(localStorage.getItem('enis-theme')).toBe('dark');
+    expect(darkButton.getAttribute('aria-pressed')).toBe('true');
+
+    view.unmount();
+    render(<Home />);
+    const restoredDarkButton = await screen.findByRole('button', { name: 'Sombre' });
+    await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
+    expect(restoredDarkButton.getAttribute('aria-pressed')).toBe('true');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clair' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(localStorage.getItem('enis-theme')).toBe('light');
+  });
+
+  it('follows OS and other-tab theme changes until a theme is explicitly selected', async () => {
+    mockApi([]);
+    localStorage.removeItem('enis-theme');
+    document.documentElement.removeAttribute('data-theme');
+    let matches = false;
+    const listeners = new Set<(event: MediaQueryListEvent) => void>();
+    const mediaQuery = {
+      get matches() { return matches; },
+      addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => listeners.add(listener),
+      removeEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => listeners.delete(listener),
+    } as unknown as MediaQueryList;
+    vi.stubGlobal('matchMedia', () => mediaQuery);
+    try {
+      render(<Home />);
+      await waitFor(() => expect(document.documentElement.dataset.theme).toBe('light'));
+
+      matches = true;
+      listeners.forEach((listener) => listener({ matches } as MediaQueryListEvent));
+      await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
+
+      localStorage.setItem('enis-theme', 'light');
+      window.dispatchEvent(new StorageEvent('storage', { key: 'enis-theme', newValue: 'light' }));
+      expect(document.documentElement.dataset.theme).toBe('light');
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Clair' }).getAttribute('aria-pressed')).toBe('true'));
+
+      matches = false;
+      listeners.forEach((listener) => listener({ matches } as MediaQueryListEvent));
+      expect(document.documentElement.dataset.theme).toBe('light');
+
+      localStorage.setItem('enis-theme', 'dark');
+      window.dispatchEvent(new StorageEvent('storage', { key: 'enis-theme', newValue: 'dark' }));
+      await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
+      localStorage.clear();
+      window.dispatchEvent(new StorageEvent('storage', { key: null, newValue: null }));
+      await waitFor(() => expect(document.documentElement.dataset.theme).toBe('light'));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Clair' }).getAttribute('aria-pressed')).toBe('true'));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps local theme selection working with a preload that lacks setTheme', async () => {
+    localStorage.removeItem('enis-theme');
+    document.documentElement.removeAttribute('data-theme');
+    vi.stubGlobal('enis', {});
+    const view = render(<ThemeToggle />);
+    try {
+      await userEvent.click(await screen.findByRole('button', { name: 'Sombre' }));
+      expect(document.documentElement.dataset.theme).toBe('dark');
+      expect(localStorage.getItem('enis-theme')).toBe('dark');
+    } finally {
+      view.unmount();
+      localStorage.removeItem('enis-theme');
+      document.documentElement.removeAttribute('data-theme');
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('has one primary on the empty import screen (not the sidebar import)', async () => {
     mockApi([]);
     render(<Home />);

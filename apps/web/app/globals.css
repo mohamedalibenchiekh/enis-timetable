@@ -98,8 +98,7 @@
   --c-slot: #b8cce4;
   --c-bloc: #ffff99;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+[data-theme='dark'] {
     color-scheme: dark;
 
     --color-primary: #60a5fa;
@@ -162,10 +161,9 @@
     --c-day: #c2d69b;
     --c-slot: #b8cce4;
     --c-bloc: #ffff99;
-  }
-  .warning {
-    color: var(--color-warning);
-  }
+}
+[data-theme='dark'] .warning {
+  color: var(--color-warning);
 }
 @media (prefers-reduced-motion: reduce) {
   :root {
@@ -637,6 +635,32 @@ table.grid {
   display: grid;
   justify-items: start;
   gap: var(--space-sm);
+}
+.theme-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+  width: 100%;
+}
+.theme-switch button {
+  min-width: 0;
+  min-height: var(--control-min-height);
+  padding: var(--space-md) var(--space-lg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.theme-switch button:hover {
+  background: var(--color-muted);
+}
+.theme-switch button[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-selected);
+  color: var(--color-foreground);
+  font-weight: 600;
 }
 .update-banner {
   margin: 0 0 var(--space-lg);
@@ -1124,14 +1148,12 @@ table.grid {
     "Segoe UI",
     sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  .guide-shell {
-    --guide-bg: #161b21;
-    --guide-ink: #edf2f7;
-    --guide-muted: #b5c0cc;
-    --guide-line: #3b4652;
-    --guide-accent: #8bc4ff;
-  }
+[data-theme='dark'] .guide-shell {
+  --guide-bg: #161b21;
+  --guide-ink: #edf2f7;
+  --guide-muted: #b5c0cc;
+  --guide-line: #3b4652;
+  --guide-accent: #8bc4ff;
 }
 .guide-skip {
   position: absolute;

@@ -19,8 +19,9 @@ function block(source: string, selector: string): Record<string, string> {
 function vars(theme: 'light' | 'dark') {
   const light = block(css, ':root');
   if (theme === 'light') return light;
-  const darkAt = css.indexOf('@media (prefers-color-scheme: dark)');
-  return { ...light, ...block(css.slice(darkAt), ':root') };
+  const dark = block(css, "[data-theme='dark']");
+  expect(dark).not.toEqual({});
+  return { ...light, ...dark };
 }
 
 function color(tokens: Record<string, string>, name: string): string {
