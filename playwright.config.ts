@@ -4,6 +4,8 @@ import * as path from 'node:path';
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
+  // E2E tests share one database and global settings.
+  workers: 1,
   reporter: [['html', { outputFolder: 'playwright-report', open: 'never' }]],
   use: {
     baseURL: 'http://127.0.0.1:4000',
