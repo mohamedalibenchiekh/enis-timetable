@@ -20,7 +20,7 @@ function installNamesApi() {
     if (method === 'GET' && url.includes('/names/teachers?')) return response(state.teachers);
     if (method === 'GET' && url.includes('/names/rooms?')) return response(state.rooms);
     if (method === 'GET' && url.endsWith('/programs/aliases')) return response({
-      teachers: [{ id: 1, aliasKey: 'prof benali', aliasName: 'Prof Benali', canonicalName: 'Benali', seeded: false }],
+      teachers: [{ id: 1, aliasKey: 'alias source test', aliasName: 'Alias source test', canonicalName: 'Enseignant canonique test', seeded: false }],
       rooms: [],
     });
     if (method === 'PUT') {
@@ -123,34 +123,86 @@ describe('NamesPanel', () => {
     await waitFor(() => expect(screen.getByText('Import terminé : 1 ajout, 2 actualisations, 0 ignorés')).not.toBeNull());
   });
 
-  it('clears a previous alias error after a successful save and labels actions with the alias name', async () => {
-    const prompts = vi.spyOn(window, 'prompt').mockReturnValue('Prof Benali')
-      .mockReturnValueOnce('Prof Benali').mockReturnValueOnce('Benali canonique')
-      .mockReturnValueOnce('Prof Benali').mockReturnValueOnce('Benali canonique');
+  it('adds and edits aliases in the accessible dialog and leaves canceled entries unchanged', async () => {
     const { fetchMock: baseFetch } = installNamesApi();
-    let saves = 0;
+    const aliasSaves: unknown[] = [];
+    let failFirstSave = true;
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input).endsWith('/programs/aliases') && init?.method === 'POST') {
-        saves += 1;
-        if (saves === 1) throw new Error('Alias save failed');
+        aliasSaves.push(JSON.parse(String(init.body)));
+        if (failFirstSave) {
+          failFirstSave = false;
+          throw new Error('Alias save failed');
+        }
         return response({ ok: true });
       }
       return baseFetch(input, init);
     }));
-    try {
-      render(<NamesPanel id="fixture-id" onSaved={vi.fn()} />);
-      const modify = await screen.findByRole('button', { name: 'Modifier l’alias Prof Benali' });
-      expect(modify).not.toBeNull();
-      const add = screen.getAllByRole('button', { name: 'Ajouter un alias' })[0];
-      fireEvent.click(add);
-      await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Alias save failed'));
-      fireEvent.click(add);
-      await waitFor(() => expect(saves).toBe(2));
-      await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-      expect(screen.getByRole('button', { name: 'Supprimer l’alias Prof Benali' })).not.toBeNull();
-    } finally {
-      prompts.mockRestore();
-    }
+    render(<NamesPanel id="fixture-id" onSaved={vi.fn()} />);
+    const add = (await screen.findAllByRole('button', { name: 'Ajouter un alias' }))[0];
+    fireEvent.click(add);
+    const aliasName = await screen.findByRole('textbox', { name: 'Nom tel qu’il apparaît dans le fichier' });
+    fireEvent.change(aliasName, { target: { value: 'Enseignant de test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    const canonicalName = await screen.findByRole('textbox', { name: 'Nom canonique à utiliser' });
+    expect((canonicalName as HTMLInputElement).value).toBe('Enseignant de test');
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(aliasSaves).toHaveLength(0);
+
+    fireEvent.click(add);
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Nom tel qu’il apparaît dans le fichier' }), { target: { value: 'Enseignant de test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Nom canonique à utiliser' }), { target: { value: 'Enseignant validé' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Alias save failed'));
+    expect(aliasSaves).toHaveLength(1);
+    expect(screen.getByRole('dialog')).not.toBeNull();
+    expect((screen.getByRole('textbox', { name: 'Nom canonique à utiliser' }) as HTMLInputElement).value).toBe('Enseignant validé');
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(aliasSaves).toEqual([
+      { kind: 'teacher', aliasName: 'Enseignant de test', canonicalName: 'Enseignant validé' },
+      { kind: 'teacher', aliasName: 'Enseignant de test', canonicalName: 'Enseignant validé' },
+    ]));
+    await waitFor(() => expect(screen.getByText('Alias enregistré')).not.toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    const modify = await screen.findByRole('button', { name: 'Modifier l’alias Alias source test' });
+    fireEvent.click(modify);
+    const edit = await screen.findByRole('textbox', { name: 'Nom canonique à utiliser' });
+    expect((edit as HTMLInputElement).value).toBe('Enseignant canonique test');
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(aliasSaves).toHaveLength(2);
+
+    fireEvent.click(modify);
+    const edited = await screen.findByRole('textbox', { name: 'Nom canonique à utiliser' });
+    fireEvent.change(edited, { target: { value: 'Alias corrigé' } });
+    fireEvent.submit(edited.closest('form')!);
+    await waitFor(() => expect(aliasSaves).toEqual([
+      { kind: 'teacher', aliasName: 'Enseignant de test', canonicalName: 'Enseignant validé' },
+      { kind: 'teacher', aliasName: 'Enseignant de test', canonicalName: 'Enseignant validé' },
+      { kind: 'teacher', aliasName: 'Alias source test', canonicalName: 'Alias corrigé' },
+    ]));
+  });
+
+  it('validates alias length and control characters before saving', async () => {
+    const { fetchMock } = installNamesApi();
+    render(<NamesPanel id="fixture-id" onSaved={vi.fn()} />);
+    const add = (await screen.findAllByRole('button', { name: 'Ajouter un alias' }))[0];
+    fireEvent.click(add);
+    const aliasName = await screen.findByRole('textbox', { name: 'Nom tel qu’il apparaît dans le fichier' });
+    fireEvent.change(aliasName, { target: { value: 'a'.repeat(256) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(screen.getByRole('alert').textContent).toBe('Le nom ne peut pas dépasser 255 caractères.');
+
+    fireEvent.change(aliasName, { target: { value: 'Alias test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    const canonicalName = await screen.findByRole('textbox', { name: 'Nom canonique à utiliser' });
+    fireEvent.change(canonicalName, { target: { value: 'Nom\u0001invalide' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(screen.getByRole('alert').textContent).toBe('Le nom ne peut pas contenir de caractères de contrôle.');
+    expect(fetchMock.mock.calls.some(([url, init]) =>
+      String(url).endsWith('/programs/aliases') && init?.method === 'POST',
+    )).toBe(false);
   });
 
   it('filters by pending display names and preserves drafts when rows are hidden', async () => {

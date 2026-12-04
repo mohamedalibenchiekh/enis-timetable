@@ -121,4 +121,65 @@ describe('OptionsPanel', () => {
     const textarea = screen.getByLabelText(/Modèle de cellule/) as HTMLTextAreaElement;
     expect(textarea.value).toBe('{teacher}\n{group}');
   });
+
+  it('renames a profile through the accessible dialog and leaves canceled edits untouched', async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { name?: string };
+      return response({
+        ...profiles,
+        profiles: [{ ...profiles.profiles[0], name: body.name ?? profiles.profiles[0].name }],
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderPanel();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'renommer' }));
+    const input = await screen.findByRole('textbox', { name: 'Nom du profil' });
+    expect((input as HTMLInputElement).value).toBe('Standard');
+    fireEvent.change(input, { target: { value: 'Profil de test' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'renommer' }));
+    const reopened = await screen.findByRole('textbox', { name: 'Nom du profil' });
+    expect((reopened as HTMLInputElement).value).toBe('Standard');
+    fireEvent.change(reopened, { target: { value: 'Profil de test' } });
+    fireEvent.submit(reopened.closest('form')!);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      '/api/settings/export-profiles/default',
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({ name: 'Profil de test' }),
+      }),
+    ));
+  });
+
+  it('keeps the rename dialog and entered value open after a failed profile update', async () => {
+    let failUpdate = true;
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { name?: string };
+      if (failUpdate) {
+        failUpdate = false;
+        return response({ message: 'Profile update failed' }, false);
+      }
+      return response({
+        ...profiles,
+        profiles: [{ ...profiles.profiles[0], name: body.name ?? profiles.profiles[0].name }],
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderPanel();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'renommer' }));
+    const input = await screen.findByRole('textbox', { name: 'Nom du profil' });
+    fireEvent.change(input, { target: { value: 'Profil à conserver' } });
+    fireEvent.submit(input.closest('form')!);
+
+    expect(await screen.findByText('Profile update failed')).not.toBeNull();
+    expect(screen.getByRole('dialog')).not.toBeNull();
+    expect((input as HTMLInputElement).value).toBe('Profil à conserver');
+    fireEvent.submit(input.closest('form')!);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });

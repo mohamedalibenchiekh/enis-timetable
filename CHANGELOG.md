@@ -19,6 +19,7 @@ et ce projet adhère au [Versionnement sémantique](https://semver.org/lang/fr/)
 
 ### Corrigé
 
+- Le renommage des profils, la gestion des alias et la confirmation des noms importés utilisent une fenêtre de saisie accessible, avec validation et annulation au clavier.
 - La page « Nouveautés » ouverte depuis le menu ou la barre latérale affiche maintenant un lien de retour et reste utilisable, sans piéger l’utilisateur.
 - L’interface utilise désormais des couleurs et un anneau de focus plus lisibles en modes clair et sombre, avec des textes et contrôles plus faciles à lire.
 - La liste des emplois du temps et l’aperçu quotidien s’utilisent au clavier, avec un lien pour aller directement au contenu.
