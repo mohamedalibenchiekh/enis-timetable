@@ -166,7 +166,7 @@ describe('M3 — asynchronous feedback', () => {
         { fileName: 'good_rooms.html', origin: 'html', kind: 'rooms', sessionsCount: 1, ownersCount: 1, warnings: [], errors: [], issues: [] },
       ],
     };
-    mockFetch({ report: failedReport });
+    const fetchMock = mockFetch({ report: failedReport });
     render(<ImportPanel onDone={vi.fn()} />);
     fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['bad'], 'broken.html'), new File(['good'], 'good_rooms.html')] } });
     fireEvent.click(screen.getByRole('button', { name: /Analyser les fichiers/ }));
@@ -177,11 +177,26 @@ describe('M3 — asynchronous feedback', () => {
     expect((analyze as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(analyze);
     await screen.findByRole('heading', { name: /Rapport d.analyse avant importation/ });
+    const analysisRequests = fetchMock.mock.calls.filter(([url, init]) =>
+      String(url).includes('/api/timetables/analyze') && init?.method === 'POST',
+    );
+    const remainingFiles = (analysisRequests[1][1]?.body as FormData).getAll('files') as File[];
+    expect(remainingFiles.map((file) => file.name)).toEqual(['good_rooms.html']);
 
     const { unmount } = render(<ImportPanel onDone={vi.fn()} />);
-    addFile(new File(['not allowed'], 'notes.txt'));
+    fireEvent.drop(document.querySelector('.drop')!, {
+      dataTransfer: {
+        files: [
+          new File(['<html/>'], 'accepted_rooms.html', { type: 'text/html' }),
+          new File(['not allowed'], 'notes.txt'),
+        ],
+      },
+    });
     expect(screen.getByText(/Fichiers refusés/)).toBeTruthy();
     expect(screen.getByText('notes.txt')).toBeTruthy();
+    expect(screen.getByText(/HTML FET \(\.html, \.htm\), CSV FET \(\.csv\), PDF FET \(\.pdf\)/)).toBeTruthy();
+    expect(screen.getByText('accepted_rooms.html')).toBeTruthy();
+    expect((screen.getByRole('button', { name: /Analyser les fichiers/ }) as HTMLButtonElement).disabled).toBe(false);
     unmount();
   });
 
@@ -237,12 +252,45 @@ describe('H2 and M7 — report semantics', () => {
     addFile();
     fireEvent.click(screen.getByRole('button', { name: /Analyser les fichiers/ }));
     await screen.findByRole('button', { name: 'Importer une copie' });
-    expect(screen.getByText(/Les fichiers source ne sont pas utilisés/)).toBeTruthy();
+    expect(screen.getByText(/Les noms de fichiers ne sont pas comparés/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Importer une copie' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/timetables', expect.objectContaining({ method: 'POST' })));
     const request = fetchMock.mock.calls.find(([url, init]) => String(url) === '/api/timetables' && init?.method === 'POST');
     expect(request?.[1]?.body).toBeInstanceOf(FormData);
     expect((request?.[1]?.body as FormData).get('confirmDuplicate')).toBe('true');
+  });
+
+  it('creates a new timetable instead of updating the selected timetable when copying a duplicate', async () => {
+    const duplicateReport = { ...okReport, duplicate: { timetableId: 'existing-id', name: 'Horaire existant' } };
+    const fetchMock = mockFetch({ report: duplicateReport });
+    render(<ImportPanel
+      timetable={{ id: 'existing-id', name: 'Horaire existant', institution: '', comment: '', generatedAt: '', days: [], slots: [], rooms: [], files: [], createdAt: '' }}
+      onDone={vi.fn()}
+    />);
+    addFile();
+    fireEvent.click(screen.getByRole('button', { name: /Analyser les fichiers/ }));
+    await screen.findByRole('button', { name: 'Importer une copie' });
+    fireEvent.click(screen.getByRole('button', { name: 'Importer une copie' }));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/timetables', expect.objectContaining({ method: 'POST' })));
+    const request = fetchMock.mock.calls.find(([url, init]) => String(url) === '/api/timetables' && init?.method === 'POST');
+    const form = request?.[1]?.body as FormData;
+    expect(form.get('timetableId')).toBeNull();
+    expect(form.get('name')).toBe('Horaire existant (copie)');
+    expect(form.get('confirmDuplicate')).toBe('true');
+  });
+
+  it('cancels a duplicate import without uploading it', async () => {
+    const duplicateReport = { ...okReport, duplicate: { timetableId: 'existing-id', name: 'Horaire existant' } };
+    const fetchMock = mockFetch({ report: duplicateReport });
+    render(<ImportPanel onDone={vi.fn()} />);
+    addFile();
+    fireEvent.click(screen.getByRole('button', { name: /Analyser les fichiers/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }));
+
+    expect(fetchMock.mock.calls.some(([url, init]) => String(url) === '/api/timetables' && init?.method === 'POST')).toBe(false);
+    expect(screen.queryByRole('heading', { name: /Rapport d.analyse/ })).toBeNull();
+    expect((screen.getByRole('button', { name: /Analyser les fichiers/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('passes a successful import result to the parent for confirmation feedback', async () => {
@@ -258,8 +306,10 @@ describe('H2 and M7 — report semantics', () => {
 
   it('offers a cancel action when a timetable already exists', async () => {
     mockFetch();
-    render(<ImportPanel timetable={{ id: 'existing', name: 'Horaire', institution: '', comment: '', generatedAt: '', days: [], slots: [], rooms: [], files: [], createdAt: '' }} onDone={vi.fn()} onCancel={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Annuler' })).toBeTruthy();
+    const onCancel = vi.fn();
+    render(<ImportPanel timetable={{ id: 'existing', name: 'Horaire', institution: '', comment: '', generatedAt: '', days: [], slots: [], rooms: [], files: [], createdAt: '' }} onDone={vi.fn()} onCancel={onCancel} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(onCancel).toHaveBeenCalledOnce();
   });
 
   it('keeps the date mismatch warning readable with an icon and a text label', async () => {

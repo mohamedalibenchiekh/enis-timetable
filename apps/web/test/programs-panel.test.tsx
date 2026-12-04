@@ -71,9 +71,13 @@ describe('ProgramsPanel', () => {
     const { container } = render(<ProgramsPanel />);
     await screen.findByLabelText('Référence des créneaux');
     const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
-    fireEvent.change(input, { target: { files: [new File(['bad'], 'notes.txt')] } });
+    fireEvent.drop(screen.getByRole('button', { name: /Glissez les emplois du temps ici/ }), {
+      dataTransfer: { files: [new File(['bad'], 'notes.txt'), new File(['ok'], 'master.pdf')] },
+    });
     expect(screen.getByText(/Fichiers refusés — formats acceptés : DOCX/)).toBeTruthy();
     expect(screen.getByText('notes.txt')).toBeTruthy();
+    expect(screen.getByText('master.pdf')).toBeTruthy();
+    expect(input.accept).toBe('.docx,.pdf');
   });
 
   it('keeps comma input editable, renders shared datalists once, and invalidates conflicts after room edits', async () => {

@@ -133,8 +133,8 @@ export function ImportPanel({
     setError('');
     try {
       const t = await api.upload(files, {
-        name: name || undefined,
-        timetableId: timetable?.id,
+        name: name || (confirmDuplicate && report?.duplicate ? `${report.duplicate.name} (copie)` : undefined),
+        timetableId: confirmDuplicate ? undefined : timetable?.id,
         previousTimetableId: !timetable && previousId ? previousId : undefined,
         confirmDateMismatch,
         confirmDuplicate,
@@ -332,7 +332,11 @@ export function ImportPanel({
           {report.duplicate && (
             <div className="alert-box warning" role="alert">
               <h4>Import déjà présent</h4>
-              <p>Le contenu des séances correspond à « {report.duplicate.name} ». Les fichiers source ne sont pas utilisés pour cette comparaison. Aucune donnée existante ne sera remplacée.</p>
+              <p>
+                Les séances correspondent exactement à « {report.duplicate.name} » (créneaux, salles,
+                groupes, enseignants, matières et fréquences). Les noms de fichiers ne sont pas comparés.
+                Aucune donnée existante ne sera remplacée.
+              </p>
               <button className="primary" type="button" disabled={busy || analyzing} onClick={() => submit(true)}>Importer une copie</button>{' '}
               <button className="secondary" type="button" disabled={busy || analyzing} onClick={() => { setReport(null); setFiles([]); setRejectedFiles([]); }}>Annuler</button>
             </div>

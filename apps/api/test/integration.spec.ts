@@ -107,9 +107,16 @@ describe('API integration (PostgreSQL)', () => {
 
     await upload(files(), { name: 'Changed label' }).expect(400);
     expect((await request(app!.getHttpServer()).get('/api/timetables').expect(200)).body).toHaveLength(1);
+    await upload(files(), { timetableId: original.id, confirmDuplicate: 'true' }).expect(400);
+    const unchanged = await request(app!.getHttpServer()).get(`/api/timetables/${original.id}`).expect(200);
+    expect(unchanged.body.name).toBe(original.name);
+    expect(unchanged.body.files).toEqual(original.files);
+
     const copy = await upload(files(), { name: 'Copy', confirmDuplicate: 'true' }).expect(201);
     expect(copy.body.id).not.toBe(original.id);
-    expect((await request(app!.getHttpServer()).get('/api/timetables').expect(200)).body).toHaveLength(2);
+    const timetables = (await request(app!.getHttpServer()).get('/api/timetables').expect(200)).body;
+    expect(timetables).toHaveLength(2);
+    expect(timetables.find((item: { id: string }) => item.id === original.id).files).toEqual(original.files);
   });
 
   databaseTest('imports three files and supports list, get, preview, delete with session cascade', async () => {

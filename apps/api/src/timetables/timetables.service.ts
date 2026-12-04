@@ -111,6 +111,8 @@ export class TimetablesService {
     opts: { name?: string; timetableId?: string; previousTimetableId?: string; confirmDateMismatch?: boolean; confirmDuplicate?: boolean },
   ) {
     if (!files?.length) throw new BadRequestException('Aucun fichier reçu');
+    if (opts.confirmDuplicate && opts.timetableId)
+      throw new BadRequestException('« Importer une copie » ne peut pas modifier un emploi du temps existant');
     if (opts.previousTimetableId && opts.timetableId)
       throw new BadRequestException('« Nouvelle version de… » ne peut être utilisé qu’à la création d’un emploi du temps');
     let previous: Timetable | undefined;

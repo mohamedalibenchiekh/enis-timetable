@@ -66,12 +66,12 @@ FET peut produire des exports sous plusieurs formats pris en charge par l’appl
 2. Déposez les fichiers dans la zone **[Glissez les fichiers ici (HTML, CSV ou PDF) ou cliquez pour les choisir]**, ou cliquez sur cette zone et sélectionnez les fichiers.
 3. Vérifiez les étiquettes de format et de type affichées devant chaque nom de fichier. **[Type ?]** signifie que l’application ne reconnaît pas le type dans le nom.
 4. Vous pouvez utiliser le bouton **[Analyser les fichiers]** pour obtenir un rapport détaillé des séances détectées, de la qualité d’extraction et de la cohérence des dates avant importation. Un fichier en erreur peut être retiré depuis ce rapport pour relancer l’analyse.
-5. Les formats refusés sont listés avec les formats acceptés. Si le contenu correspond déjà à un emploi du temps importé, l’application vous le signale avant l’enregistrement : choisissez **[Importer une copie]** pour créer une copie distincte ou **[Annuler]**. La comparaison porte sur les séances enregistrées, pas sur les noms de fichiers. Les données existantes ne sont jamais remplacées par cette action.
+5. Les formats refusés sont listés avec les formats acceptés. Si le contenu correspond déjà à un emploi du temps importé, l’application vous le signale avant l’enregistrement : choisissez **[Importer une copie]** pour créer une copie distincte ou **[Annuler]**. La comparaison porte sur les créneaux, salles, groupes, enseignants, matières et fréquences des séances, pas sur les noms de fichiers. Les données existantes ne sont jamais remplacées par cette action.
 6. Si des avertissements non bloquants apparaissent, vous pouvez confirmer via **[Importer avec avertissements]**, ou revenir aux fichiers avec **[Modifier les fichiers]**. En cas d’incohérence entre les dates de génération des fichiers, vous devez d'abord cocher la case **[Ils correspondent à la même version (confirmer l’import groupé)]** pour débloquer l’importation.
 6. Si vous créez un nouvel emploi du temps, vous pouvez saisir un nom dans **[Nom (facultatif)]** ; un exemple (S1 2026-2027) est affiché sous le champ.
 7. Sélectionnez **[Importer]**.
 
-**Résultat attendu :** l’emploi du temps apparaît dans la liste et son aperçu s’ouvre. Les types et origines des fichiers reçus sont indiqués sous son nom.
+**Résultat attendu :** un message confirme l’importation ; l’emploi du temps apparaît dans la liste et son aperçu s’ouvre. Si un emploi du temps existe déjà, **[Annuler]** permet de quitter l’import sans le modifier. Les types et origines des fichiers reçus sont indiqués sous son nom.
 
 ### Ajouter ou remplacer un fichier
 
@@ -183,7 +183,7 @@ Les corrections s’appliquent à tous les emplois du temps de cette base. Elles
 
 ## Importer un emploi du temps de mastère
 
-1. Dans la barre latérale, ouvrez **[Mastères]**. Sélectionnez un ou plusieurs fichiers `.docx` ou `.pdf`, puis choisissez éventuellement un emploi FET comme référence des horaires.
+1. Dans la barre latérale, ouvrez **[Mastères]**. Sélectionnez un ou plusieurs fichiers `.docx` ou `.pdf`, puis choisissez éventuellement un emploi FET comme référence des horaires. Les fichiers d’un autre format sont signalés avec leur nom et les formats acceptés.
 2. Sélectionnez **[Analyser les fichiers]**. L’écran **[1. Analyse]** présente le programme détecté, l’année retenue, les avertissements de créneaux et la confiance moyenne. Un PDF numérisé sans couche texte est refusé.
 3. Dans **[2. Vérification]**, comparez le texte source et les champs extraits dans la grille par jour et créneau. Corrigez les champs, puis sélectionnez **[Confirmer ce nom]** pour ouvrir une invite et saisir le nom canonique de l’enseignant; le champ Enseignants de la grille doit être corrigé séparément si nécessaire. Pour une salle, sélectionnez **[Confirmer cette salle]** afin de saisir son nom canonique. Une salle non affectée est indiquée par le badge **[Salle à rechercher]**, précédé d’une icône d’avertissement.
 4. Si le code existe déjà, choisissez de remplacer la version courante (l’ancienne reste dans l’historique) ou d’enregistrer une nouvelle version. Sélectionnez **[Enregistrer le programme]** après vérification.
@@ -323,6 +323,7 @@ Avant chaque mise à jour, l’application tente de copier la base de données d
 - « Deux fichiers du même type (teachers/rooms/groups) ont été envoyés » : sélectionnez un seul fichier par type. Vous pouvez ajouter ou remplacer un fichier ensuite.
 - « Aucun fichier reçu » ou « Aucun fichier sélectionné pour l’importation » : sélectionnez au moins un fichier avant de lancer l’import.
 - « Format de fichier non reconnu pour « … » (seuls les formats HTML FET, CSV FET et PDF FET sont acceptés » : le format n'est pas supporté (seuls `.html`, `.htm`, `.csv` et `.pdf` sont acceptés).
+- « Importer une copie » ne peut pas modifier un emploi du temps existant : l’action de copie doit créer un nouvel emploi du temps, sans identifiant de modification.
 - « Le fichier CSV « … » est vide » : le fichier CSV sélectionné ne contient aucune donnée.
 - « Colonnes obligatoires manquantes dans » : le fichier CSV doit contenir toutes les colonnes standard attendues de FET.
 - « Import CSV rejeté : trop d'erreurs détectées ( … / … lignes invalides, soit … % > limite 5 » : plus de 5% des lignes du CSV comportent des données incohérentes ou erronées.
