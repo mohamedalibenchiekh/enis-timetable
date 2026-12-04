@@ -105,6 +105,14 @@ describe('API integration (PostgreSQL)', () => {
       .expect(201);
     expect(analysis.body.duplicate).toEqual({ timetableId: original.id, name: original.name });
 
+    const updateAnalysis = await request(app!.getHttpServer()).post('/api/timetables/analyze')
+      .field('timetableId', original.id)
+      .attach('files', fixture('FET_rooms_test.html'), 'FET_rooms_test.html')
+      .attach('files', fixture('FET_teachers_test.html'), 'FET_teachers_test.html')
+      .attach('files', fixture('FET_groups_test.html'), 'FET_groups_test.html')
+      .expect(201);
+    expect(updateAnalysis.body.duplicate).toBeUndefined();
+
     await upload(files(), { name: 'Changed label' }).expect(400);
     expect((await request(app!.getHttpServer()).get('/api/timetables').expect(200)).body).toHaveLength(1);
     await upload(files(), { timetableId: original.id, confirmDuplicate: 'true' }).expect(400);
@@ -117,6 +125,27 @@ describe('API integration (PostgreSQL)', () => {
     const timetables = (await request(app!.getHttpServer()).get('/api/timetables').expect(200)).body;
     expect(timetables).toHaveLength(2);
     expect(timetables.find((item: { id: string }) => item.id === original.id).files).toEqual(original.files);
+  });
+
+  databaseTest('accepts confirmed generation-date mismatch during analysis', async () => {
+    const files = [
+      ['EmploiS1-09-11-2026-1_timetable.csv', fixture('synthetic_timetable.csv')],
+      ['emplois_16-11-2026-salles.pdf', fixture('FET_rooms_test.pdf')],
+    ] as const;
+    const analyzeFiles = (confirmDateMismatch?: string) => {
+      let call = request(app!.getHttpServer()).post('/api/timetables/analyze');
+      for (const [filename, content] of files) call = call.attach('files', content, filename);
+      if (confirmDateMismatch) call = call.field('confirmDateMismatch', confirmDateMismatch);
+      return call;
+    };
+
+    const unconfirmed = await analyzeFiles().expect(201);
+    expect(unconfirmed.body.dateMismatch.isMismatch).toBe(true);
+    expect(unconfirmed.body.canImport).toBe(false);
+
+    const confirmed = await analyzeFiles('true').expect(201);
+    expect(confirmed.body.dateMismatch.isMismatch).toBe(true);
+    expect(confirmed.body.canImport).toBe(true);
   });
 
   databaseTest('imports three files and supports list, get, preview, delete with session cascade', async () => {

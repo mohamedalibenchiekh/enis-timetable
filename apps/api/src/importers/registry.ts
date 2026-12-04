@@ -83,7 +83,12 @@ export class ImporterRegistry {
         const message = `Erreur lors de l’analyse de « ${file.originalname} » : ${(err as Error).message}`;
         blockingErrors.push(message);
         const extension = file.originalname.toLowerCase().split('.').pop();
-        const origin = extension === 'csv' ? 'csv' : extension === 'pdf' ? 'pdf' : 'html';
+        let origin: ImportOrigin;
+        try {
+          origin = this.detectFile(file).importer.id;
+        } catch {
+          origin = extension === 'csv' ? 'csv' : extension === 'pdf' ? 'pdf' : 'html';
+        }
         fileResults.push({
           parsed: [],
           report: {

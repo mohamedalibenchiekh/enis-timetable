@@ -88,13 +88,15 @@ export function ImportPanel({
     setConfirmDateMismatch(false);
   };
 
-  const runAnalysis = async () => {
+  const runAnalysis = async (dateMismatchConfirmed = confirmDateMismatch) => {
     if (files.length === 0) return;
     setAnalyzing(true);
     setError('');
     try {
       const rep = await api.analyze(files, {
+        timetableId: timetable?.id,
         previousTimetableId: !timetable && previousId ? previousId : undefined,
+        confirmDateMismatch: dateMismatchConfirmed,
       });
       setReport(rep);
     } catch (e) {
@@ -109,14 +111,12 @@ export function ImportPanel({
       setAnalyzing(true);
       try {
         const preflight = await api.analyze(files, {
+          timetableId: timetable?.id,
           previousTimetableId: !timetable && previousId ? previousId : undefined,
+          confirmDateMismatch,
         });
         setReport(preflight);
         if (!preflight.canImport || preflight.duplicate) return;
-        if (preflight.dateMismatch?.isMismatch && !confirmDateMismatch) {
-          setError('Veuillez confirmer que les fichiers correspondent à la même version avant d’importer.');
-          return;
-        }
       } catch (e) {
         setError((e as Error).message);
         return;
@@ -270,6 +270,7 @@ export function ImportPanel({
                 className="text"
                 placeholder="ex. S1 2026-2027"
                 value={name}
+                disabled={busy || analyzing}
                 onChange={(e) => setName(e.target.value)}
                 aria-describedby="import-name-help"
               />
@@ -283,6 +284,7 @@ export function ImportPanel({
                   <select
                     className="text"
                     value={previousId}
+                    disabled={busy || analyzing}
                     onChange={(e) => setPreviousId(e.target.value)}
                   >
                     <option value="">— Aucun (première version) —</option>
@@ -307,7 +309,7 @@ export function ImportPanel({
               className="secondary"
               type="button"
               disabled={!files.length || busy || analyzing}
-              onClick={runAnalysis}
+              onClick={() => runAnalysis()}
             >
               {analyzing ? 'Analyse en cours…' : 'Analyser les fichiers'}
             </button>
@@ -318,7 +320,7 @@ export function ImportPanel({
             >
               {busy ? 'Import en cours…' : 'Importer'}
             </button>
-            {(timetable || (versions?.length ?? 0) > 0) && onCancel && (
+            {onCancel && (
               <button className="secondary" type="button" disabled={busy || analyzing} onClick={onCancel}>Annuler</button>
             )}
           </div>
@@ -366,7 +368,11 @@ export function ImportPanel({
                   <input
                     type="checkbox"
                     checked={confirmDateMismatch}
-                    onChange={(e) => setConfirmDateMismatch(e.target.checked)}
+                    disabled={busy || analyzing}
+                    onChange={(e) => {
+                      setConfirmDateMismatch(e.target.checked);
+                      void runAnalysis(e.target.checked);
+                    }}
                   />
                   <span>Ils correspondent à la même version (confirmer l’import groupé)</span>
                 </label>
@@ -480,7 +486,7 @@ export function ImportPanel({
             >
               Modifier les fichiers
             </button>
-            {(timetable || (versions?.length ?? 0) > 0) && onCancel && (
+            {onCancel && (
               <button className="secondary" type="button" disabled={busy || analyzing} onClick={onCancel}>Annuler</button>
             )}
             <button

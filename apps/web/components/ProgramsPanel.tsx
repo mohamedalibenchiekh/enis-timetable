@@ -845,6 +845,7 @@ export function ProgramsPanel() {
                   className="secondary"
                   onClick={() => {
                     setFiles([]);
+                    setRejectedFiles([]);
                     setAnalyses([]);
                     setStep('analyse');
                   }}

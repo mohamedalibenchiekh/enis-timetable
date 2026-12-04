@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ImportPanel } from '../components/ImportPanel';
-import { ImportReport } from '../lib/api';
+import { ImportReport, Timetable } from '../lib/api';
 
 const response = (body: unknown, ok = true) => ({ ok, statusText: ok ? 'OK' : 'Erreur', json: async () => body });
 
@@ -253,6 +253,7 @@ describe('H2 and M7 — report semantics', () => {
     fireEvent.click(screen.getByRole('button', { name: /Analyser les fichiers/ }));
     await screen.findByRole('button', { name: 'Importer une copie' });
     expect(screen.getByText(/Les noms de fichiers ne sont pas comparés/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: /Importer avec avertissements/ }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Importer une copie' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/timetables', expect.objectContaining({ method: 'POST' })));
     const request = fetchMock.mock.calls.find(([url, init]) => String(url) === '/api/timetables' && init?.method === 'POST');
@@ -310,6 +311,90 @@ describe('H2 and M7 — report semantics', () => {
     render(<ImportPanel timetable={{ id: 'existing', name: 'Horaire', institution: '', comment: '', generatedAt: '', days: [], slots: [], rooms: [], files: [], createdAt: '' }} onDone={vi.fn()} onCancel={onCancel} />);
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
     expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it('offers a cancel action for the first import before any versions are listed', () => {
+    mockFetch({ versions: [] });
+    const onCancel = vi.fn();
+    render(<ImportPanel onDone={vi.fn()} onCancel={onCancel} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it('confirms date mismatches by re-analyzing and sends the confirmation on import', async () => {
+    const mismatchReport: ImportReport = {
+      ...okReport,
+      canImport: false,
+      hasErrors: true,
+      dateMismatch: { isMismatch: true, dates: ['2026-11-01', '2026-11-02'], details: ['Dates distinctes'] },
+    };
+    const confirmedReport: ImportReport = { ...mismatchReport, canImport: true, hasErrors: false };
+    let uploadBody: FormData | undefined;
+    const analyses: FormData[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/api/timetables/analyze')) {
+        const body = init?.body as FormData;
+        analyses.push(body);
+        return response(body.get('confirmDateMismatch') === 'true' ? confirmedReport : mismatchReport);
+      }
+      if (url === '/api/timetables' && init?.method === 'POST') {
+        uploadBody = init.body as FormData;
+        return response({ id: 't1', name: 'Importé' });
+      }
+      if (url === '/api/timetables') return response([]);
+      return response([]);
+    }));
+
+    render(<ImportPanel onDone={vi.fn()} />);
+    addFile();
+    const importButton = screen.getByRole('button', { name: 'Importer' }) as HTMLButtonElement;
+    await waitFor(() => expect(importButton.disabled).toBe(false));
+    fireEvent.click(importButton);
+    const checkbox = await screen.findByRole('checkbox', { name: /Ils correspondent à la même version/ });
+    fireEvent.click(checkbox);
+    await waitFor(() => expect(analyses).toHaveLength(2));
+    await waitFor(() => expect((screen.getByRole('button', { name: /Importer avec avertissements/ }) as HTMLButtonElement).disabled).toBe(false));
+    expect(analyses[1].get('confirmDateMismatch')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: /Importer avec avertissements/ }));
+    await waitFor(() => expect(uploadBody?.get('confirmDateMismatch')).toBe('true'));
+  });
+
+  it('keeps new-import metadata controls disabled while preflight analysis is pending', async () => {
+    let finishAnalysis!: (report: ImportReport) => void;
+    let uploadBody: FormData | undefined;
+    const pending = new Promise<ImportReport>((resolve) => { finishAnalysis = resolve; });
+    const version: Timetable = {
+      id: 'previous-version', name: 'Version précédente', institution: '', comment: '', generatedAt: '',
+      days: [], slots: [], rooms: [], files: [], createdAt: '',
+    };
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('/api/timetables/analyze')) return response(await pending);
+      if (url === '/api/timetables' && init?.method === 'POST') {
+        uploadBody = init.body as FormData;
+        return response({ id: 't1', name: 'S1' });
+      }
+      if (url === '/api/timetables') return response([version]);
+      return response([]);
+    }));
+
+    render(<ImportPanel onDone={vi.fn()} />);
+    const nameInput = await screen.findByLabelText('Nom (facultatif)');
+    fireEvent.change(nameInput, { target: { value: 'S1' } });
+    await screen.findByRole('option', { name: /Version précédente/ });
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: version.id } });
+    addFile();
+    fireEvent.click(screen.getByRole('button', { name: 'Importer' }));
+
+    await waitFor(() => expect((nameInput as HTMLInputElement).disabled).toBe(true));
+    const versionSelect = screen.getByRole('combobox') as HTMLSelectElement;
+    expect(versionSelect.disabled).toBe(true);
+    finishAnalysis(okReport);
+    await waitFor(() => expect(uploadBody).toBeDefined());
+    expect(uploadBody?.get('name')).toBe('S1');
+    expect(uploadBody?.get('previousTimetableId')).toBe(version.id);
   });
 
   it('keeps the date mismatch warning readable with an icon and a text label', async () => {

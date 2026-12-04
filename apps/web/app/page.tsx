@@ -154,7 +154,10 @@ export default function Home() {
         {activeTab !== 'masters' && items && (importMode || !sel) && (
           <ImportPanel
             timetable={importMode === 'add' ? sel ?? undefined : undefined}
-            onCancel={() => setImportMode(null)}
+            onCancel={() => {
+              setImportMode(null);
+              setStatus('');
+            }}
             onDone={(t) => {
               const isNewVersion = importMode !== 'add' && !!t.previousTimetableId;
               setStatus(`Emploi du temps « ${t.name} » importé avec succès.`);

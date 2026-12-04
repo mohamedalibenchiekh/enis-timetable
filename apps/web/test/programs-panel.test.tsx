@@ -80,6 +80,25 @@ describe('ProgramsPanel', () => {
     expect(input.accept).toBe('.docx,.pdf');
   });
 
+  it('clears rejected filenames when starting another programme import', async () => {
+    render(<ProgramsPanel />);
+    const drop = await screen.findByRole('button', { name: /Glissez les emplois du temps ici/ });
+    fireEvent.drop(drop, {
+      dataTransfer: {
+        files: [
+          new File(['docx'], 'master.docx'),
+          new File(['bad'], 'rejected.txt'),
+        ],
+      },
+    });
+    expect(screen.getByText('rejected.txt')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Analyser les fichiers' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Enregistrer le programme' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Importer d’autres programmes' }));
+    expect(screen.queryByText('rejected.txt')).toBeNull();
+    expect(screen.queryByText(/Fichiers refusés/)).toBeNull();
+  });
+
   it('keeps comma input editable, renders shared datalists once, and invalidates conflicts after room edits', async () => {
     const { getSavedPayload } = installApi();
     render(<ProgramsPanel />);

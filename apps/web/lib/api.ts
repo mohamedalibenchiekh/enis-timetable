@@ -402,9 +402,11 @@ export const api = {
     files.forEach((f) => fd.append('files', f));
     return req<UploadResult>('/api/timetables', { method: 'POST', body: fd });
   },
-  analyze: (files: File[], opts?: { previousTimetableId?: string }) => {
+  analyze: (files: File[], opts?: { timetableId?: string; previousTimetableId?: string; confirmDateMismatch?: boolean }) => {
     const fd = new FormData();
+    if (opts?.timetableId) fd.append('timetableId', opts.timetableId);
     if (opts?.previousTimetableId) fd.append('previousTimetableId', opts.previousTimetableId);
+    if (opts?.confirmDateMismatch) fd.append('confirmDateMismatch', 'true');
     files.forEach((f) => fd.append('files', f));
     return req<ImportReport>('/api/timetables/analyze', { method: 'POST', body: fd });
   },

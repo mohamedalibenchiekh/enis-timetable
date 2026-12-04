@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import * as path from 'path';
 import JSZip from 'jszip';
 import { KnownRoom, SessionEntity, SourceFileInfo, Timetable } from '../entities/timetable.entity.js';
@@ -66,7 +66,7 @@ export class TimetablesService {
    */
   async analyzeFiles(
     files: UploadedHtml[],
-    opts: { previousTimetableId?: string; confirmDateMismatch?: boolean } = {},
+    opts: { timetableId?: string; previousTimetableId?: string; confirmDateMismatch?: boolean } = {},
   ): Promise<ImportReport> {
     const report = await this.registry.analyzeBatch(files, opts);
     if (report.canImport) {
@@ -75,27 +75,44 @@ export class TimetablesService {
         const authoritative = parsed.some((entry) => entry.report.origin === 'csv')
           ? parsed.filter((entry) => entry.report.origin === 'csv')
           : parsed;
-        report.duplicate = await this.findDuplicate(authoritative.flatMap((entry) => entry.parsed));
+        report.duplicate = await this.findDuplicate(authoritative.flatMap((entry) => entry.parsed), undefined, opts.timetableId);
       }
     }
     return report;
   }
 
   /** Detect an exact duplicate by comparing normalized session data per imported view, never filenames. */
-  private async findDuplicate(views: ParsedFile[], manager?: EntityManager): Promise<{ timetableId: string; name: string } | undefined> {
+  private async findDuplicate(
+    views: ParsedFile[],
+    manager?: EntityManager,
+    excludedTimetableId?: string,
+  ): Promise<{ timetableId: string; name: string } | undefined> {
     const timetables = await (manager ? manager.getRepository(Timetable) : this.repo).find({ order: { createdAt: 'DESC' } });
     const imported = new Map(views.map((view) => [view.kind, this.sessionSignature(view.sessions)]));
-    for (const timetable of timetables) {
+    const candidates = timetables.filter((timetable) => {
+      if (timetable.id === excludedTimetableId) return false;
       const matchingFiles = (timetable.files ?? []).filter((file) => imported.has(file.kind));
-      if (matchingFiles.length !== imported.size || (timetable.files ?? []).length !== imported.size) continue;
-      const rows = await (manager ? manager.getRepository(SessionEntity) : this.sessions).find({ where: { timetableId: timetable.id } });
-      const matches = [...imported].every(([kind, signature]) => {
-        const existing = rows.filter((row) => row.source === kind);
+      return matchingFiles.length === imported.size && (timetable.files ?? []).length === imported.size;
+    });
+    if (!candidates.length) return undefined;
+
+    const timetableIds = candidates.map((timetable) => timetable.id);
+    const rows = await (manager ? manager.getRepository(SessionEntity) : this.sessions)
+      .find({ where: { timetableId: In(timetableIds) } });
+    const sessionsByTimetable = new Map<string, SessionEntity[]>();
+    for (const row of rows) {
+      const existing = sessionsByTimetable.get(row.timetableId) ?? [];
+      existing.push(row);
+      sessionsByTimetable.set(row.timetableId, existing);
+    }
+    const match = candidates.find((timetable) => {
+      const timetableRows = sessionsByTimetable.get(timetable.id) ?? [];
+      return [...imported].every(([kind, signature]) => {
+        const existing = timetableRows.filter((row) => row.source === kind);
         return existing.length > 0 && this.sessionSignature(existing) === signature;
       });
-      if (matches) return { timetableId: timetable.id, name: timetable.name };
-    }
-    return undefined;
+    });
+    return match ? { timetableId: match.id, name: match.name } : undefined;
   }
 
   private sessionSignature(sessions: Array<Pick<SessionEntity, 'owner' | 'day' | 'slot' | 'groups' | 'teachers' | 'subjectCode' | 'subject' | 'room' | 'frequency'>>) {
@@ -128,11 +145,6 @@ export class TimetablesService {
     const { views, report, allRooms } = await this.registry.resolveBatch(files, opts).catch((err) => {
       throw new BadRequestException(err.message);
     });
-
-    if (!opts.timetableId && !opts.previousTimetableId && !opts.confirmDuplicate) {
-      const duplicate = await this.findDuplicate(views);
-      if (duplicate) throw new BadRequestException(`Cet import correspond déjà à « ${duplicate.name} ». Confirmez « Importer une copie » pour créer un nouvel emploi du temps sans modifier l’existant.`);
-    }
 
     const kinds = views.map((p) => p.kind);
     if (new Set(kinds).size !== kinds.length) {

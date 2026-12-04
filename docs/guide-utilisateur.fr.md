@@ -68,8 +68,8 @@ FET peut produire des exports sous plusieurs formats pris en charge par l’appl
 4. Vous pouvez utiliser le bouton **[Analyser les fichiers]** pour obtenir un rapport détaillé des séances détectées, de la qualité d’extraction et de la cohérence des dates avant importation. Un fichier en erreur peut être retiré depuis ce rapport pour relancer l’analyse.
 5. Les formats refusés sont listés avec les formats acceptés. Si le contenu correspond déjà à un emploi du temps importé, l’application vous le signale avant l’enregistrement : choisissez **[Importer une copie]** pour créer une copie distincte ou **[Annuler]**. La comparaison porte sur les créneaux, salles, groupes, enseignants, matières et fréquences des séances, pas sur les noms de fichiers. Les données existantes ne sont jamais remplacées par cette action.
 6. Si des avertissements non bloquants apparaissent, vous pouvez confirmer via **[Importer avec avertissements]**, ou revenir aux fichiers avec **[Modifier les fichiers]**. En cas d’incohérence entre les dates de génération des fichiers, vous devez d'abord cocher la case **[Ils correspondent à la même version (confirmer l’import groupé)]** pour débloquer l’importation.
-6. Si vous créez un nouvel emploi du temps, vous pouvez saisir un nom dans **[Nom (facultatif)]** ; un exemple (S1 2026-2027) est affiché sous le champ.
-7. Sélectionnez **[Importer]**.
+7. Si vous créez un nouvel emploi du temps, vous pouvez saisir un nom dans **[Nom (facultatif)]** ; un exemple (S1 2026-2027) est affiché sous le champ.
+8. Sélectionnez **[Importer]**.
 
 **Résultat attendu :** un message confirme l’importation ; l’emploi du temps apparaît dans la liste et son aperçu s’ouvre. Si un emploi du temps existe déjà, **[Annuler]** permet de quitter l’import sans le modifier. Les types et origines des fichiers reçus sont indiqués sous son nom.
 

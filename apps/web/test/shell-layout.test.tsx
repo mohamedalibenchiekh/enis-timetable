@@ -168,5 +168,8 @@ describe('primary controls per shell screen', () => {
     const success = await screen.findByRole('status');
     expect(success.textContent).toContain('Horaire importé');
     expect(success.textContent).toContain('importé avec succès');
+    await userEvent.click(screen.getByRole('button', { name: '+ Importer' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByText(/importé avec succès/)).toBeNull();
   });
 });
