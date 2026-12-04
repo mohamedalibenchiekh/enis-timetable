@@ -163,12 +163,15 @@ describe('primary controls per shell screen', () => {
     localStorage.removeItem('enis-theme');
     document.documentElement.removeAttribute('data-theme');
     vi.stubGlobal('enis', {});
+    const view = render(<ThemeToggle />);
     try {
-      render(<ThemeToggle />);
       await userEvent.click(await screen.findByRole('button', { name: 'Sombre' }));
       expect(document.documentElement.dataset.theme).toBe('dark');
       expect(localStorage.getItem('enis-theme')).toBe('dark');
     } finally {
+      view.unmount();
+      localStorage.removeItem('enis-theme');
+      document.documentElement.removeAttribute('data-theme');
       vi.unstubAllGlobals();
     }
   });
