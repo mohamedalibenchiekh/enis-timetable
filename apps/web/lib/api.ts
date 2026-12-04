@@ -37,8 +37,9 @@ export interface CellIssue {
 export interface FileReport {
   fileName: string;
   origin: ImportOrigin;
+  kind?: SourceKind;
   detectedKind?: SourceKind;
-  confidence: number;
+  confidence?: number;
   sessionsCount: number;
   ownersCount: number;
   warnings: string[];
@@ -60,7 +61,9 @@ export interface CrossCheckSummary {
   discrepancies: string[];
 }
 export interface ImportReport {
+  duplicate?: { timetableId: string; name: string };
   canImport: boolean;
+  canProceed?: boolean;
   hasErrors: boolean;
   hasWarnings: boolean;
   files: FileReport[];
@@ -389,18 +392,21 @@ export const api = {
   list: () => req<Timetable[]>('/api/timetables'),
   get: (id: string) => req<Timetable>(`/api/timetables/${id}`),
   remove: (id: string) => req<{ ok: true }>(`/api/timetables/${id}`, { method: 'DELETE' }),
-  upload: (files: File[], opts: { name?: string; timetableId?: string; previousTimetableId?: string; confirmDateMismatch?: boolean }) => {
+  upload: (files: File[], opts: { name?: string; timetableId?: string; previousTimetableId?: string; confirmDateMismatch?: boolean; confirmDuplicate?: boolean }) => {
     const fd = new FormData();
     if (opts.name) fd.append('name', opts.name);
     if (opts.timetableId) fd.append('timetableId', opts.timetableId);
     if (opts.previousTimetableId) fd.append('previousTimetableId', opts.previousTimetableId);
     if (opts.confirmDateMismatch) fd.append('confirmDateMismatch', 'true');
+    if (opts.confirmDuplicate) fd.append('confirmDuplicate', 'true');
     files.forEach((f) => fd.append('files', f));
     return req<UploadResult>('/api/timetables', { method: 'POST', body: fd });
   },
-  analyze: (files: File[], opts?: { previousTimetableId?: string }) => {
+  analyze: (files: File[], opts?: { timetableId?: string; previousTimetableId?: string; confirmDateMismatch?: boolean }) => {
     const fd = new FormData();
+    if (opts?.timetableId) fd.append('timetableId', opts.timetableId);
     if (opts?.previousTimetableId) fd.append('previousTimetableId', opts.previousTimetableId);
+    if (opts?.confirmDateMismatch) fd.append('confirmDateMismatch', 'true');
     files.forEach((f) => fd.append('files', f));
     return req<ImportReport>('/api/timetables/analyze', { method: 'POST', body: fd });
   },

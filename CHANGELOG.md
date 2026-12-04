@@ -19,6 +19,8 @@ et ce projet adhère au [Versionnement sémantique](https://semver.org/lang/fr/)
 
 ### Corrigé
 
+- Le rapport d’import affiche les types de fichiers reconnus, masque les confiances inconnues, permet de retirer un fichier en erreur et signale les doublons avant de créer explicitement une copie.
+- Les zones d’import listent les fichiers refusés avec les formats acceptés, et l’import affiche un retour de réussite avec une action d’annulation lorsqu’un emploi du temps existe déjà.
 - Le renommage des profils, la gestion des alias et la confirmation des noms importés utilisent une fenêtre de saisie accessible, avec validation et annulation au clavier.
 - La page « Nouveautés » ouverte depuis le menu ou la barre latérale affiche maintenant un lien de retour et reste utilisable, sans piéger l’utilisateur.
 - L’interface utilise désormais des couleurs et un anneau de focus plus lisibles en modes clair et sombre, avec des textes et contrôles plus faciles à lire.

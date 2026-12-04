@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import Home from '../app/page';
@@ -131,5 +131,45 @@ describe('primary controls per shell screen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Mastères' }));
     await waitFor(() => expect(screen.getByRole('button', { name: /Analyser les fichiers/ })).toBeTruthy());
     expect(primaryLabels()).toEqual(['Analyser les fichiers']);
+  });
+
+  it('shows a success status after importing a timetable', async () => {
+    const imported = { ...timetable(), id: 'imported-id', name: 'Horaire importé' };
+    let importedSuccessfully = false;
+    const importReport = {
+      canImport: true, hasErrors: false, hasWarnings: false,
+      files: [{ fileName: 'schedule_rooms.html', origin: 'html', kind: 'rooms', confidence: 1, sessionsCount: 1, ownersCount: 1, warnings: [], errors: [], issues: [] }],
+      dateMismatch: { isMismatch: false, dates: [], details: [] },
+      summary: { totalSessions: 1, distinctRooms: 1, distinctTeachers: 1, distinctGroups: 1, originKind: 'HTML' },
+    };
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/timetables' && init?.method === 'POST') {
+        importedSuccessfully = true;
+        return { ok: true, statusText: 'OK', json: async () => imported };
+      }
+      if (url.endsWith('/api/timetables')) return response(importedSuccessfully ? [imported] : []);
+      if (url.includes('/api/timetables/analyze')) return response(importReport);
+      if (url.includes('/api/settings/export-profiles')) return response(profiles);
+      if (url.includes('/preview')) return response(grid);
+      return response([]);
+    }));
+
+    render(<Home />);
+    await screen.findByText('Importer un emploi du temps');
+    await userEvent.click(screen.getByRole('button', { name: '+ Importer' }));
+    fireEvent.change(document.querySelector('input[accept=".html,.htm,.csv,.pdf"]')!, {
+      target: { files: [new File(['timetable'], 'schedule_rooms.html', { type: 'text/html' })] },
+    });
+    await userEvent.click(screen.getByRole('button', { name: /Analyser les fichiers/ }));
+    await screen.findByRole('heading', { name: /Rapport d.analyse avant importation/ });
+    await userEvent.click(screen.getByRole('button', { name: 'Importer' }));
+
+    const success = await screen.findByRole('status');
+    expect(success.textContent).toContain('Horaire importé');
+    expect(success.textContent).toContain('importé avec succès');
+    await userEvent.click(screen.getByRole('button', { name: '+ Importer' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByText(/importé avec succès/)).toBeNull();
   });
 });

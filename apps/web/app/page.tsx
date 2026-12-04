@@ -154,8 +154,13 @@ export default function Home() {
         {activeTab !== 'masters' && items && (importMode || !sel) && (
           <ImportPanel
             timetable={importMode === 'add' ? sel ?? undefined : undefined}
+            onCancel={() => {
+              setImportMode(null);
+              setStatus('');
+            }}
             onDone={(t) => {
               const isNewVersion = importMode !== 'add' && !!t.previousTimetableId;
+              setStatus(`Emploi du temps « ${t.name} » importé avec succès.`);
               setImportMode(null);
               setActiveTab(isNewVersion ? 'changes' : 'schedule');
               setRefreshKey((k) => k + 1);
@@ -183,7 +188,7 @@ export default function Home() {
                 {typeof window !== 'undefined' && window.enis && <button className="secondary" onClick={exportToFolder}>Enregistrer dans un dossier…</button>}
               </div>
             </div>
-            {status && <p className="ok">{status}</p>}
+            {status && <p className="ok" role="status" aria-live="polite">{status}</p>}
 
             <div className="tabs view-tabs shell-tabs" role="group" aria-label="Vue de l’emploi du temps">
               <button aria-pressed={activeTab === 'schedule'} className={activeTab === 'schedule' ? 'on' : ''} onClick={() => setActiveTab('schedule')}>Emploi du temps</button>

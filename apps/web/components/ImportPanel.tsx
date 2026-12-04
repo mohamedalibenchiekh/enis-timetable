@@ -27,9 +27,11 @@ function SeverityIcon({ kind }: { kind: 'warning' | 'danger' }) {
 export function ImportPanel({
   timetable,
   onDone,
+  onCancel,
 }: {
   timetable?: Timetable;
   onDone: (t: UploadResult) => void;
+  onCancel?: () => void;
 }) {
   const [files, setFiles] = useState<File[]>([]);
   const [name, setName] = useState('');
@@ -39,6 +41,7 @@ export function ImportPanel({
   const [confirmDateMismatch, setConfirmDateMismatch] = useState(false);
   const [error, setError] = useState('');
   const [over, setOver] = useState(false);
+  const [rejectedFiles, setRejectedFiles] = useState<string[]>([]);
   const [versions, setVersions] = useState<Timetable[] | null>(null);
   const [versionsError, setVersionsError] = useState('');
   const [previousId, setPreviousId] = useState('');
@@ -61,7 +64,10 @@ export function ImportPanel({
 
   const add = (list: FileList | File[]) => {
     if (busy || analyzing) return;
-    const valid = Array.from(list).filter((f) => /\.(html?|csv|pdf)$/i.test(f.name));
+    const selected = Array.from(list);
+    const valid = selected.filter((f) => /\.(html?|csv|pdf)$/i.test(f.name));
+    const rejected = selected.filter((f) => !/\.(html?|csv|pdf)$/i.test(f.name)).map((f) => f.name);
+    setRejectedFiles((prev) => [...prev, ...rejected]);
     setFiles((prev) => [...prev.filter((p) => !valid.some((v) => v.name === p.name)), ...valid]);
     setReport(null);
     setConfirmDateMismatch(false);
@@ -75,13 +81,22 @@ export function ImportPanel({
     setConfirmDateMismatch(false);
   };
 
-  const runAnalysis = async () => {
+  const removeFileByName = (fileName: string) => {
+    if (busy || analyzing) return;
+    setFiles((prev) => prev.filter((file) => file.name !== fileName));
+    setReport(null);
+    setConfirmDateMismatch(false);
+  };
+
+  const runAnalysis = async (dateMismatchConfirmed = confirmDateMismatch) => {
     if (files.length === 0) return;
     setAnalyzing(true);
     setError('');
     try {
       const rep = await api.analyze(files, {
+        timetableId: timetable?.id,
         previousTimetableId: !timetable && previousId ? previousId : undefined,
+        confirmDateMismatch: dateMismatchConfirmed,
       });
       setReport(rep);
     } catch (e) {
@@ -91,7 +106,24 @@ export function ImportPanel({
     }
   };
 
-  const submit = async () => {
+  const submit = async (confirmDuplicate = false) => {
+    if (!report && !confirmDuplicate) {
+      setAnalyzing(true);
+      try {
+        const preflight = await api.analyze(files, {
+          timetableId: timetable?.id,
+          previousTimetableId: !timetable && previousId ? previousId : undefined,
+          confirmDateMismatch,
+        });
+        setReport(preflight);
+        if (!preflight.canImport || preflight.duplicate) return;
+      } catch (e) {
+        setError((e as Error).message);
+        return;
+      } finally {
+        setAnalyzing(false);
+      }
+    }
     if (report?.dateMismatch?.isMismatch && !confirmDateMismatch) {
       setError('Veuillez confirmer que les fichiers correspondent à la même version avant d’importer.');
       return;
@@ -101,12 +133,14 @@ export function ImportPanel({
     setError('');
     try {
       const t = await api.upload(files, {
-        name: name || undefined,
-        timetableId: timetable?.id,
+        name: name || (confirmDuplicate && report?.duplicate ? `${report.duplicate.name} (copie)` : undefined),
+        timetableId: confirmDuplicate ? undefined : timetable?.id,
         previousTimetableId: !timetable && previousId ? previousId : undefined,
         confirmDateMismatch,
+        confirmDuplicate,
       });
       setFiles([]);
+      setRejectedFiles([]);
       setName('');
       setPreviousId('');
       setReport(null);
@@ -155,6 +189,13 @@ export function ImportPanel({
         export CSV FET (<code>timetable.csv</code>), ou export PDF FET (A4 paysage).
       </p>
 
+      {rejectedFiles.length > 0 && (
+        <div className="alert-box warning" role="alert">
+          <strong>Fichiers refusés — formats acceptés : HTML FET (.html, .htm), CSV FET (.csv), PDF FET (.pdf).</strong>
+          <ul>{rejectedFiles.map((file, index) => <li key={`${file}-${index}`}>{file}</li>)}</ul>
+        </div>
+      )}
+
       {!report && (
         <>
           <div
@@ -190,7 +231,10 @@ export function ImportPanel({
               hidden
               disabled={busy || analyzing}
               onClick={(e) => e.stopPropagation()}
-              onChange={(e) => e.target.files && add(e.target.files)}
+              onChange={(e) => {
+                if (e.target.files) add(e.target.files);
+                e.target.value = '';
+              }}
             />
           </div>
 
@@ -226,6 +270,7 @@ export function ImportPanel({
                 className="text"
                 placeholder="ex. S1 2026-2027"
                 value={name}
+                disabled={busy || analyzing}
                 onChange={(e) => setName(e.target.value)}
                 aria-describedby="import-name-help"
               />
@@ -239,6 +284,7 @@ export function ImportPanel({
                   <select
                     className="text"
                     value={previousId}
+                    disabled={busy || analyzing}
                     onChange={(e) => setPreviousId(e.target.value)}
                   >
                     <option value="">— Aucun (première version) —</option>
@@ -263,17 +309,20 @@ export function ImportPanel({
               className="secondary"
               type="button"
               disabled={!files.length || busy || analyzing}
-              onClick={runAnalysis}
+              onClick={() => runAnalysis()}
             >
               {analyzing ? 'Analyse en cours…' : 'Analyser les fichiers'}
             </button>
             <button
               className="primary"
               disabled={!canSubmit}
-              onClick={submit}
+              onClick={() => submit()}
             >
               {busy ? 'Import en cours…' : 'Importer'}
             </button>
+            {onCancel && (
+              <button className="secondary" type="button" disabled={busy || analyzing} onClick={onCancel}>Annuler</button>
+            )}
           </div>
         </>
       )}
@@ -281,6 +330,19 @@ export function ImportPanel({
       {report && (
         <div className="report-panel" style={{ marginTop: '1rem' }}>
           <h3>Rapport d&apos;analyse avant importation</h3>
+
+          {report.duplicate && (
+            <div className="alert-box warning" role="alert">
+              <h4>Import déjà présent</h4>
+              <p>
+                Les séances correspondent exactement à « {report.duplicate.name} » (créneaux, salles,
+                groupes, enseignants, matières et fréquences). Les noms de fichiers ne sont pas comparés.
+                Aucune donnée existante ne sera remplacée.
+              </p>
+              <button className="primary" type="button" disabled={busy || analyzing} onClick={() => submit(true)}>Importer une copie</button>{' '}
+              <button className="secondary" type="button" disabled={busy || analyzing} onClick={() => { setReport(null); setFiles([]); setRejectedFiles([]); }}>Annuler</button>
+            </div>
+          )}
 
           {/* Date mismatch alert */}
           {report.dateMismatch.isMismatch && (
@@ -306,7 +368,11 @@ export function ImportPanel({
                   <input
                     type="checkbox"
                     checked={confirmDateMismatch}
-                    onChange={(e) => setConfirmDateMismatch(e.target.checked)}
+                    disabled={busy || analyzing}
+                    onChange={(e) => {
+                      setConfirmDateMismatch(e.target.checked);
+                      void runAnalysis(e.target.checked);
+                    }}
                   />
                   <span>Ils correspondent à la même version (confirmer l’import groupé)</span>
                 </label>
@@ -380,13 +446,14 @@ export function ImportPanel({
               <li key={f.fileName} style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%' }}>
                   <span className="tag origin">{ORIGIN_LABEL[f.origin]}</span>
-                  {f.detectedKind && (
-                    <span className={`tag ${f.detectedKind}`}>{KIND_LABEL[f.detectedKind]}</span>
-                  )}
+                  {(f.kind ?? f.detectedKind) ? (
+                    <span className={`tag ${f.kind ?? f.detectedKind}`}>{KIND_LABEL[(f.kind ?? f.detectedKind)!]}</span>
+                  ) : f.origin === 'csv' ? <span className="tag all">Toutes vues</span> : null}
                   <span className="fname" style={{ flex: 1 }}>{f.fileName}</span>
                   <span className="small muted">
-                    {f.sessionsCount} séances · confiance {Math.round(f.confidence * 100)}%
+                    {f.sessionsCount} séances{typeof f.confidence === 'number' && Number.isFinite(f.confidence) ? ` · confiance ${Math.round(f.confidence * 100)}%` : ''}
                   </span>
+                  <button className="link" type="button" disabled={busy || analyzing} onClick={() => removeFileByName(f.fileName)}>retirer</button>
                 </div>
                 {f.warnings.length > 0 && (
                   <ul className="small text-warning" style={{ margin: '0.25rem 0 0 1.5rem' }}>
@@ -419,10 +486,13 @@ export function ImportPanel({
             >
               Modifier les fichiers
             </button>
+            {onCancel && (
+              <button className="secondary" type="button" disabled={busy || analyzing} onClick={onCancel}>Annuler</button>
+            )}
             <button
               className="primary"
-              disabled={!canSubmit}
-              onClick={submit}
+              disabled={!canSubmit || !!report.duplicate}
+              onClick={() => submit()}
             >
               {busy
                 ? 'Import en cours…'

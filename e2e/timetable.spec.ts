@@ -26,7 +26,7 @@ test('imports fixtures, previews a day, downloads Word, and updates an export op
       path.join(fixtureDir, 'FET_groups_test.html'),
     ]);
     const uploadResponse = page.waitForResponse((response) =>
-      response.url().includes('/api/timetables') && response.request().method() === 'POST');
+      new URL(response.url()).pathname === '/api/timetables' && response.request().method() === 'POST');
     await page.getByRole('button', { name: 'Importer', exact: true }).click();
     const uploaded = await (await uploadResponse).json() as { id: string };
     timetableId = uploaded.id;

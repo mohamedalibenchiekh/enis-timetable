@@ -137,6 +137,7 @@ describe('guide drift protection', () => {
       'Aucune fonction de migration (upgrader) enregistrée': 'Internal developer guard when upgrading older schema versions without a registered migration function.',
       'pdf-worker must be run inside a Worker thread': 'Internal worker thread guard; executed only as a Node worker thread.',
       'Aucun importateur enregistré pour le format': 'Internal registry fallback guard when no importer matches the detected format.',
+      'Cet import correspond déjà à': 'Duplicate timetable guard; verify the matching schedule before explicitly importing a separate copy.',
       'Champ inconnu dans la table de restauration': 'Backup restore rejects tables outside the supported schema; the user cannot choose an arbitrary table.',
       'Créneaux de référence invalides': 'Invalid client reference data; select a valid timetable and retry.',
       'Six créneaux de référence sont attendus': 'Invalid client reference data; a timetable must provide six slots.',

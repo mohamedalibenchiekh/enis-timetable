@@ -96,6 +96,58 @@ describe('API integration (PostgreSQL)', () => {
     return response.body;
   }
 
+  databaseTest('detects duplicate content before saving and only creates a copy after confirmation', async () => {
+    const original = await createTimetable();
+    const analysis = await request(app!.getHttpServer()).post('/api/timetables/analyze')
+      .attach('files', fixture('FET_rooms_test.html'), 'renamed_rooms.html')
+      .attach('files', fixture('FET_teachers_test.html'), 'renamed_teachers.html')
+      .attach('files', fixture('FET_groups_test.html'), 'renamed_groups.html')
+      .expect(201);
+    expect(analysis.body.duplicate).toEqual({ timetableId: original.id, name: original.name });
+
+    const updateAnalysis = await request(app!.getHttpServer()).post('/api/timetables/analyze')
+      .field('timetableId', original.id)
+      .attach('files', fixture('FET_rooms_test.html'), 'FET_rooms_test.html')
+      .attach('files', fixture('FET_teachers_test.html'), 'FET_teachers_test.html')
+      .attach('files', fixture('FET_groups_test.html'), 'FET_groups_test.html')
+      .expect(201);
+    expect(updateAnalysis.body.duplicate).toBeUndefined();
+
+    await upload(files(), { name: 'Changed label' }).expect(400);
+    expect((await request(app!.getHttpServer()).get('/api/timetables').expect(200)).body).toHaveLength(1);
+    await upload(files(), { timetableId: original.id, confirmDuplicate: 'true' }).expect(400);
+    const unchanged = await request(app!.getHttpServer()).get(`/api/timetables/${original.id}`).expect(200);
+    expect(unchanged.body.name).toBe(original.name);
+    expect(unchanged.body.files).toEqual(original.files);
+
+    const copy = await upload(files(), { name: 'Copy', confirmDuplicate: 'true' }).expect(201);
+    expect(copy.body.id).not.toBe(original.id);
+    const timetables = (await request(app!.getHttpServer()).get('/api/timetables').expect(200)).body;
+    expect(timetables).toHaveLength(2);
+    expect(timetables.find((item: { id: string }) => item.id === original.id).files).toEqual(original.files);
+  });
+
+  databaseTest('accepts confirmed generation-date mismatch during analysis', async () => {
+    const files = [
+      ['EmploiS1-09-11-2026-1_timetable.csv', fixture('synthetic_timetable.csv')],
+      ['emplois_16-11-2026-salles.pdf', fixture('FET_rooms_test.pdf')],
+    ] as const;
+    const analyzeFiles = (confirmDateMismatch?: string) => {
+      let call = request(app!.getHttpServer()).post('/api/timetables/analyze');
+      for (const [filename, content] of files) call = call.attach('files', content, filename);
+      if (confirmDateMismatch) call = call.field('confirmDateMismatch', confirmDateMismatch);
+      return call;
+    };
+
+    const unconfirmed = await analyzeFiles().expect(201);
+    expect(unconfirmed.body.dateMismatch.isMismatch).toBe(true);
+    expect(unconfirmed.body.canImport).toBe(false);
+
+    const confirmed = await analyzeFiles('true').expect(201);
+    expect(confirmed.body.dateMismatch.isMismatch).toBe(true);
+    expect(confirmed.body.canImport).toBe(true);
+  });
+
   databaseTest('imports three files and supports list, get, preview, delete with session cascade', async () => {
     const timetable = await createTimetable();
     expect(timetable.files).toHaveLength(3);

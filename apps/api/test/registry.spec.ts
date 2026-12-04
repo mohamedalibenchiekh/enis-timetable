@@ -34,6 +34,39 @@ describe('ImporterRegistry and Batch Resolution Suite', () => {
     expect(fallbackCsv.detection.origin).toBe('csv');
   });
 
+  it('includes kind and detected confidence on parsed HTML, CSV and PDF reports', async () => {
+    const results = await Promise.all([
+      registry.parseFile({ originalname: 'FET_rooms_test.html', buffer: readFixture('FET_rooms_test.html') }),
+      registry.parseFile({ originalname: 'synthetic_timetable.csv', buffer: readFixture('synthetic_timetable.csv') }),
+      registry.parseFile({ originalname: 'FET_rooms_test.pdf', buffer: readFixture('FET_rooms_test.pdf') }),
+    ]);
+    expect(results[0].report.kind).toBe('rooms');
+    expect(results[1].report.kind).toBeUndefined(); // CSV contains all views.
+    expect(results[2].report.kind).toBe('rooms');
+    for (const result of results) {
+      expect(Number.isFinite(result.report.confidence)).toBe(true);
+      expect(result.report.confidence).toBeGreaterThan(0);
+    }
+  });
+
+  it('returns a removable error report card for each rejected file', async () => {
+    const report = await registry.analyzeBatch([
+      { originalname: 'broken.html', buffer: Buffer.from('<html>not a timetable</html>') },
+    ]);
+    expect(report.canImport).toBe(false);
+    expect(report.files).toHaveLength(1);
+    expect(report.files[0]).toMatchObject({ fileName: 'broken.html', origin: 'html' });
+    expect(report.files[0].errors[0]).toContain('Erreur lors de l’analyse');
+  });
+
+  it('uses detected content origin when a file fails parsing despite its extension', async () => {
+    const report = await registry.analyzeBatch([
+      { originalname: 'schedule.csv', buffer: Buffer.from('<html><body>Invalid FET export</body></html>') },
+    ]);
+    expect(report.files[0].origin).toBe('html');
+    expect(report.files[0].errors).toHaveLength(1);
+  });
+
   it('rejects forbidden mixed batches (HTML + CSV or HTML + PDF)', async () => {
     const htmlBuf = readFixture('FET_rooms_test.html');
     const csvBuf = readFixture('synthetic_timetable.csv');
@@ -103,5 +136,19 @@ describe('ImporterRegistry and Batch Resolution Suite', () => {
     expect(report.dateMismatch).toBeDefined();
     expect(report.dateMismatch?.isMismatch).toBe(true);
     expect(report.warnings.some((w) => w.includes('dates de génération différentes'))).toBe(true);
+  });
+
+  it('allows a date mismatch only after explicit analysis confirmation', async () => {
+    const files = [
+      { originalname: 'EmploiS1-09-11-2026-1_timetable.csv', buffer: readFixture('synthetic_timetable.csv') },
+      { originalname: 'emplois_16-11-2026-salles.pdf', buffer: readFixture('FET_rooms_test.pdf') },
+    ];
+    const unconfirmed = await registry.analyzeBatch(files);
+    const confirmed = await registry.analyzeBatch(files, { confirmDateMismatch: true });
+
+    expect(unconfirmed.dateMismatch.isMismatch).toBe(true);
+    expect(unconfirmed.canImport).toBe(false);
+    expect(confirmed.dateMismatch.isMismatch).toBe(true);
+    expect(confirmed.canImport).toBe(true);
   });
 });
