@@ -85,6 +85,23 @@ describe('shell layout at 800 px', () => {
 });
 
 describe('primary controls per shell screen', () => {
+  it('switches themes and remembers the selected preference', async () => {
+    mockApi([]);
+    localStorage.removeItem('enis-theme');
+    document.documentElement.removeAttribute('data-theme');
+    render(<Home />);
+
+    const darkButton = await screen.findByRole('button', { name: 'Sombre' });
+    await userEvent.click(darkButton);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(localStorage.getItem('enis-theme')).toBe('dark');
+    expect(darkButton.getAttribute('aria-pressed')).toBe('true');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clair' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(localStorage.getItem('enis-theme')).toBe('light');
+  });
+
   it('has one primary on the empty import screen (not the sidebar import)', async () => {
     mockApi([]);
     render(<Home />);

@@ -13,6 +13,10 @@
 9. Les corrections dans **[Noms]** s’appliquent à tous les emplois du temps de cette base.
 10. Ouvrez **[Aide]** dans l’application pour retrouver ce guide hors connexion.
 
+## Choisir l’apparence
+
+Dans la barre latérale, sélectionnez **[Clair]** ou **[Sombre]**. Votre choix est mémorisé pour les prochaines ouvertures. Au premier lancement, l’application reprend le thème de votre système.
+
 ## À quoi sert l’application
 
 ENISo transforme un emploi du temps HTML exporté depuis FET en documents Word. Vous pouvez consulter les séances par jour et télécharger un document pour chaque journée. L’application regroupe les salles par bloc.

@@ -49,10 +49,9 @@ function resolve(value: string | undefined, vars: Record<string, string>, depth 
 }
 
 function tokens(theme: 'light' | 'dark'): Record<string, string> {
-  const darkAt = css.search(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{/m);
-  const light = parseDeclarations(rootBlock(css.slice(0, darkAt < 0 ? css.length : darkAt)));
+  const light = parseDeclarations(rootBlock(css));
   if (theme === 'light') return light;
-  const dark = darkAt < 0 ? {} : parseDeclarations(rootBlock(css.slice(darkAt)));
+  const dark = declarations(css, "[data-theme='dark']");
   return { ...light, ...dark };
 }
 

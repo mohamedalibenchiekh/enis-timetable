@@ -9,6 +9,7 @@ import { NamesPanel } from '@/components/NamesPanel';
 import { ComparePanel } from '@/components/ComparePanel';
 import type { UpdateStatus } from '@/lib/api';
 import { ProgramsPanel } from '@/components/ProgramsPanel';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -126,23 +127,15 @@ export default function Home() {
             </li>
           ))}
         </ul>
-        {isDesktop && (
-          <div className="sidebar-footer">
-            {desktopVersion && <span className="muted small">v{desktopVersion}</span>}
-            {desktopVersionError && <span className="muted small">Version indisponible</span>}
-            <a className="link" href="/sauvegardes/">Sauvegardes</a>
-            <a className="link" href="/aide/">Aide</a>
-            <a className="link" href="/nouveautes/">Nouveautés</a>
-            <button className="link" onClick={checkForUpdates}>Rechercher les mises à jour</button>
-          </div>
-        )}
-        {!isDesktop && (
-          <div className="sidebar-footer">
-            <a className="link" href="/sauvegardes/">Sauvegardes</a>
-            <a className="link" href="/aide/">Aide</a>
-            <a className="link" href="/nouveautes/">Nouveautés</a>
-          </div>
-        )}
+        <div className="sidebar-footer">
+          <ThemeToggle />
+          {isDesktop && desktopVersion && <span className="muted small">v{desktopVersion}</span>}
+          {isDesktop && desktopVersionError && <span className="muted small">Version indisponible</span>}
+          <a className="link" href="/sauvegardes/">Sauvegardes</a>
+          <a className="link" href="/aide/">Aide</a>
+          <a className="link" href="/nouveautes/">Nouveautés</a>
+          {isDesktop && <button className="link" onClick={checkForUpdates}>Rechercher les mises à jour</button>}
+        </div>
       </aside>
 
       <main className="main" id="contenu" tabIndex={-1}>

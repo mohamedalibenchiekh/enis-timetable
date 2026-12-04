@@ -48,8 +48,7 @@ function contrast(fg: string, bg: string) {
 function getThemeVars(theme: 'light' | 'dark') {
   const root = parseBlock(css, ':root');
   if (theme === 'light') return root;
-  const darkMedia = css.match(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{([\s\S]*?)\n\}/m);
-  const darkBlock = darkMedia ? parseBlock(darkMedia[1], ':root') : {};
+  const darkBlock = parseBlock(css, "[data-theme='dark']");
   return { ...root, ...darkBlock };
 }
 

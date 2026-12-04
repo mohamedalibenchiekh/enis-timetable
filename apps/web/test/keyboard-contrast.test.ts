@@ -17,8 +17,7 @@ function block(source: string, selector: string): Record<string, string> {
 
 function theme(themeName: 'light' | 'dark') {
   const root = block(css, ':root');
-  const darkMedia = css.match(/@media\s*\(prefers-color-scheme:\s*dark\)\s*\{([\s\S]*?)\n\}/m);
-  const dark = darkMedia ? block(darkMedia[1], ':root') : {};
+  const dark = block(css, "[data-theme='dark']");
   return themeName === 'light' ? root : { ...root, ...dark };
 }
 
