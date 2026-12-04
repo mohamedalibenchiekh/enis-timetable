@@ -67,6 +67,15 @@ describe('ProgramsPanel', () => {
     expect(select).not.toBeNull();
   });
 
+  it('lists rejected mastère files with the supported formats', async () => {
+    const { container } = render(<ProgramsPanel />);
+    await screen.findByLabelText('Référence des créneaux');
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(input, { target: { files: [new File(['bad'], 'notes.txt')] } });
+    expect(screen.getByText(/Fichiers refusés — formats acceptés : DOCX/)).toBeTruthy();
+    expect(screen.getByText('notes.txt')).toBeTruthy();
+  });
+
   it('keeps comma input editable, renders shared datalists once, and invalidates conflicts after room edits', async () => {
     const { getSavedPayload } = installApi();
     render(<ProgramsPanel />);

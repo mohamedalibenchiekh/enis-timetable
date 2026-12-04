@@ -13,6 +13,7 @@ const okReport: ImportReport = {
   files: [{
     fileName: 'FET_rooms_test.html',
     origin: 'html',
+    kind: 'rooms',
     detectedKind: 'rooms',
     confidence: 1,
     sessionsCount: 12,
@@ -154,6 +155,36 @@ describe('M3 — asynchronous feedback', () => {
     expect((input as HTMLInputElement).value).toBe('S1 2026-2027');
   });
 
+  it('lists rejected formats and lets the user remove a failed file from the report', async () => {
+    const failedReport: ImportReport = {
+      ...okReport,
+      canImport: false,
+      hasErrors: true,
+      blockingMessage: 'Erreur fichier invalide',
+      files: [
+        { fileName: 'broken.html', origin: 'html', sessionsCount: 0, ownersCount: 0, warnings: [], errors: ['Fichier non FET'], issues: [] },
+        { fileName: 'good_rooms.html', origin: 'html', kind: 'rooms', sessionsCount: 1, ownersCount: 1, warnings: [], errors: [], issues: [] },
+      ],
+    };
+    mockFetch({ report: failedReport });
+    render(<ImportPanel onDone={vi.fn()} />);
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [new File(['bad'], 'broken.html'), new File(['good'], 'good_rooms.html')] } });
+    fireEvent.click(screen.getByRole('button', { name: /Analyser les fichiers/ }));
+    await screen.findByRole('heading', { name: /Rapport d.analyse avant importation/ });
+    fireEvent.click(screen.getAllByRole('button', { name: 'retirer' })[0]);
+    expect(screen.queryByRole('heading', { name: /Rapport d.analyse/ })).toBeNull();
+    const analyze = screen.getByRole('button', { name: /Analyser les fichiers/ });
+    expect((analyze as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(analyze);
+    await screen.findByRole('heading', { name: /Rapport d.analyse avant importation/ });
+
+    const { unmount } = render(<ImportPanel onDone={vi.fn()} />);
+    addFile(new File(['not allowed'], 'notes.txt'));
+    expect(screen.getByText(/Fichiers refusés/)).toBeTruthy();
+    expect(screen.getByText('notes.txt')).toBeTruthy();
+    unmount();
+  });
+
   it('announces a blocking report as an alert', async () => {
     mockFetch({ report: blockedReport });
     render(<ImportPanel onDone={vi.fn()} />);
@@ -182,6 +213,53 @@ describe('H2 and M7 — report semantics', () => {
     }
     expect(document.querySelectorAll('.stat-tile')).toHaveLength(4);
     axeStyleChecks(document.body);
+  });
+
+  it('shows backend kind badges and never renders an unknown confidence as NaN', async () => {
+    await showReport({
+      ...okReport,
+      files: [
+        { ...okReport.files[0], origin: 'html', kind: 'rooms', confidence: undefined },
+        { ...okReport.files[0], fileName: 'schedule.csv', origin: 'csv', kind: undefined, detectedKind: undefined, confidence: undefined },
+        { ...okReport.files[0], fileName: 'schedule.pdf', origin: 'pdf', kind: 'teachers', detectedKind: undefined, confidence: Number.NaN },
+      ],
+    });
+    expect(document.querySelector('.tag.rooms')).toBeTruthy();
+    expect(document.querySelector('.tag.teachers')).toBeTruthy();
+    expect(screen.getByText('Toutes vues')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/NaN|confiance undefined/);
+  });
+
+  it('requires explicit confirmation before creating a duplicate copy', async () => {
+    const duplicateReport = { ...okReport, duplicate: { timetableId: 'existing-id', name: 'Horaire existant' } };
+    const fetchMock = mockFetch({ report: duplicateReport });
+    render(<ImportPanel onDone={vi.fn()} />);
+    addFile();
+    fireEvent.click(screen.getByRole('button', { name: /Analyser les fichiers/ }));
+    await screen.findByRole('button', { name: 'Importer une copie' });
+    expect(screen.getByText(/Les fichiers source ne sont pas utilisés/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Importer une copie' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/timetables', expect.objectContaining({ method: 'POST' })));
+    const request = fetchMock.mock.calls.find(([url, init]) => String(url) === '/api/timetables' && init?.method === 'POST');
+    expect(request?.[1]?.body).toBeInstanceOf(FormData);
+    expect((request?.[1]?.body as FormData).get('confirmDuplicate')).toBe('true');
+  });
+
+  it('passes a successful import result to the parent for confirmation feedback', async () => {
+    const onDone = vi.fn();
+    mockFetch({ upload: async () => ({ id: 't-success', name: 'Horaire test', files: [] }) });
+    render(<ImportPanel timetable={{ id: 'existing', name: 'Horaire', institution: '', comment: '', generatedAt: '', days: [], slots: [], rooms: [], files: [], createdAt: '' }} onDone={onDone} />);
+    addFile();
+    fireEvent.click(screen.getByRole('button', { name: /Analyser les fichiers/ }));
+    await screen.findByRole('heading', { name: /Rapport d.analyse avant importation/ });
+    fireEvent.click(screen.getByRole('button', { name: /Importer avec avertissements/ }));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(expect.objectContaining({ id: 't-success' })));
+  });
+
+  it('offers a cancel action when a timetable already exists', async () => {
+    mockFetch();
+    render(<ImportPanel timetable={{ id: 'existing', name: 'Horaire', institution: '', comment: '', generatedAt: '', days: [], slots: [], rooms: [], files: [], createdAt: '' }} onDone={vi.fn()} onCancel={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Annuler' })).toBeTruthy();
   });
 
   it('keeps the date mismatch warning readable with an icon and a text label', async () => {

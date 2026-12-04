@@ -96,6 +96,22 @@ describe('API integration (PostgreSQL)', () => {
     return response.body;
   }
 
+  databaseTest('detects duplicate content before saving and only creates a copy after confirmation', async () => {
+    const original = await createTimetable();
+    const analysis = await request(app!.getHttpServer()).post('/api/timetables/analyze')
+      .attach('files', fixture('FET_rooms_test.html'), 'renamed_rooms.html')
+      .attach('files', fixture('FET_teachers_test.html'), 'renamed_teachers.html')
+      .attach('files', fixture('FET_groups_test.html'), 'renamed_groups.html')
+      .expect(201);
+    expect(analysis.body.duplicate).toEqual({ timetableId: original.id, name: original.name });
+
+    await upload(files(), { name: 'Changed label' }).expect(400);
+    expect((await request(app!.getHttpServer()).get('/api/timetables').expect(200)).body).toHaveLength(1);
+    const copy = await upload(files(), { name: 'Copy', confirmDuplicate: 'true' }).expect(201);
+    expect(copy.body.id).not.toBe(original.id);
+    expect((await request(app!.getHttpServer()).get('/api/timetables').expect(200)).body).toHaveLength(2);
+  });
+
   databaseTest('imports three files and supports list, get, preview, delete with session cascade', async () => {
     const timetable = await createTimetable();
     expect(timetable.files).toHaveLength(3);

@@ -24,6 +24,7 @@ export interface FileReport {
   fileName: string;
   origin: ImportOrigin;
   kind?: SourceKind;
+  confidence?: number;
   ownersCount: number;
   sessionsCount: number;
   warnings: string[];
@@ -54,6 +55,7 @@ export interface CrossCheckSummary {
 }
 
 export interface ImportReport {
+  duplicate?: { timetableId: string; name: string };
   canImport: boolean;
   canProceed: boolean;
   hasErrors: boolean;

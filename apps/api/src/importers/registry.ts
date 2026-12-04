@@ -48,8 +48,11 @@ export class ImporterRegistry {
     file: UploadedInputFile,
     ctx?: ImportContext,
   ): Promise<{ parsed: ParsedFile[]; report: FileReport }> {
-    const { importer } = this.detectFile(file);
-    return importer.parse(file, ctx);
+    const { importer, detection } = this.detectFile(file);
+    const result = await importer.parse(file, ctx);
+    result.report.confidence = detection.confidence;
+    result.report.kind ??= detection.kind ?? (result.parsed.length === 1 ? result.parsed[0].kind : undefined);
+    return result;
   }
 
   async analyzeBatch(files: UploadedInputFile[], ctx: ImportContext = {}): Promise<ImportReport> {
@@ -77,7 +80,22 @@ export class ImporterRegistry {
         const res = await this.parseFile(file, ctx);
         fileResults.push(res);
       } catch (err) {
-        blockingErrors.push(`Erreur lors de l’analyse de « ${file.originalname} » : ${(err as Error).message}`);
+        const message = `Erreur lors de l’analyse de « ${file.originalname} » : ${(err as Error).message}`;
+        blockingErrors.push(message);
+        const extension = file.originalname.toLowerCase().split('.').pop();
+        const origin = extension === 'csv' ? 'csv' : extension === 'pdf' ? 'pdf' : 'html';
+        fileResults.push({
+          parsed: [],
+          report: {
+            fileName: file.originalname,
+            origin,
+            ownersCount: 0,
+            sessionsCount: 0,
+            warnings: [],
+            errors: [message],
+            issues: [],
+          },
+        });
       }
     }
 

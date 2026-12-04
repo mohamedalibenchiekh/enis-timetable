@@ -52,6 +52,7 @@ export class TimetablesController {
     @Body('timetableId') timetableId?: string,
     @Body('previousTimetableId') previousTimetableId?: string,
     @Body('confirmDateMismatch') confirmDateMismatch?: string,
+    @Body('confirmDuplicate') confirmDuplicate?: string,
   ) {
     if (!files || !files.length) {
       throw new BadRequestException('Aucun fichier sélectionné pour l’importation');
@@ -66,6 +67,7 @@ export class TimetablesController {
       timetableId: timetableId || undefined,
       previousTimetableId: previousTimetableId || undefined,
       confirmDateMismatch: confirmDateMismatch === 'true' || confirmDateMismatch === '1',
+      confirmDuplicate: confirmDuplicate === 'true' || confirmDuplicate === '1',
     });
   }
 

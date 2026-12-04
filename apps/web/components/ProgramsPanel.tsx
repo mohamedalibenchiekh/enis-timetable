@@ -62,6 +62,7 @@ export function ProgramsPanel() {
   const input = useRef<HTMLInputElement>(null);
   const [mainTab, setMainTab] = useState<'editor' | 'conflicts' | 'import'>('import');
   const [files, setFiles] = useState<File[]>([]);
+  const [rejectedFiles, setRejectedFiles] = useState<string[]>([]);
   const [analyses, setAnalyses] = useState<ProgramAnalysis[]>([]);
   const [selected, setSelected] = useState(0);
   const [programs, setPrograms] = useState<SavedProgram[] | null>(null);
@@ -434,8 +435,11 @@ export function ProgramsPanel() {
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={(event) => {
                   event.preventDefault();
-                  const dropped = Array.from(event.dataTransfer.files).filter((file) => /\.(?:docx|pdf)$/iu.test(file.name));
+                  const selectedFiles = Array.from(event.dataTransfer.files);
+                  const dropped = selectedFiles.filter((file) => /\.(?:docx|pdf)$/iu.test(file.name));
+                  const rejected = selectedFiles.filter((file) => !/\.(?:docx|pdf)$/iu.test(file.name)).map((file) => file.name);
                   if (dropped.length) setFiles((old) => [...old, ...dropped]);
+                  if (rejected.length) setRejectedFiles((old) => [...old, ...rejected]);
                 }}
               >
                 Glissez les emplois du temps ici ou cliquez pour les choisir
@@ -445,9 +449,20 @@ export function ProgramsPanel() {
                   accept=".docx,.pdf"
                   multiple
                   hidden
-                  onChange={(event) => setFiles(Array.from(event.target.files ?? []))}
+                  onChange={(event) => {
+                    const selectedFiles = Array.from(event.target.files ?? []);
+                    setFiles(selectedFiles.filter((file) => /\.(?:docx|pdf)$/iu.test(file.name)));
+                    setRejectedFiles(selectedFiles.filter((file) => !/\.(?:docx|pdf)$/iu.test(file.name)).map((file) => file.name));
+                    event.target.value = '';
+                  }}
                 />
               </div>
+              {rejectedFiles.length > 0 && (
+                <div className="alert-box warning" role="alert">
+                  <strong>Fichiers refusés — formats acceptés : DOCX (.docx) et PDF (.pdf).</strong>
+                  <ul>{rejectedFiles.map((file, index) => <li key={`${file}-${index}`}>{file}</li>)}</ul>
+                </div>
+              )}
 
               <label className="field">
                 <span>Référence des créneaux</span>

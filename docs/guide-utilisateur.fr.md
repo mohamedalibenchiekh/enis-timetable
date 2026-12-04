@@ -65,8 +65,9 @@ FET peut produire des exports sous plusieurs formats pris en charge par l’appl
 1. Ouvrez **[Importer]**.
 2. Déposez les fichiers dans la zone **[Glissez les fichiers ici (HTML, CSV ou PDF) ou cliquez pour les choisir]**, ou cliquez sur cette zone et sélectionnez les fichiers.
 3. Vérifiez les étiquettes de format et de type affichées devant chaque nom de fichier. **[Type ?]** signifie que l’application ne reconnaît pas le type dans le nom.
-4. Vous pouvez utiliser le bouton **[Analyser les fichiers]** pour obtenir un rapport détaillé des séances détectées, de la qualité d’extraction et de la cohérence des dates avant importation.
-5. Si des avertissements non bloquants apparaissent, vous pouvez confirmer via **[Importer avec avertissements]**, ou revenir aux fichiers avec **[Modifier les fichiers]**. En cas d’incohérence entre les dates de génération des fichiers, vous devez d'abord cocher la case **[Ils correspondent à la même version (confirmer l’import groupé)]** pour débloquer l’importation.
+4. Vous pouvez utiliser le bouton **[Analyser les fichiers]** pour obtenir un rapport détaillé des séances détectées, de la qualité d’extraction et de la cohérence des dates avant importation. Un fichier en erreur peut être retiré depuis ce rapport pour relancer l’analyse.
+5. Les formats refusés sont listés avec les formats acceptés. Si le contenu correspond déjà à un emploi du temps importé, l’application vous le signale avant l’enregistrement : choisissez **[Importer une copie]** pour créer une copie distincte ou **[Annuler]**. La comparaison porte sur les séances enregistrées, pas sur les noms de fichiers. Les données existantes ne sont jamais remplacées par cette action.
+6. Si des avertissements non bloquants apparaissent, vous pouvez confirmer via **[Importer avec avertissements]**, ou revenir aux fichiers avec **[Modifier les fichiers]**. En cas d’incohérence entre les dates de génération des fichiers, vous devez d'abord cocher la case **[Ils correspondent à la même version (confirmer l’import groupé)]** pour débloquer l’importation.
 6. Si vous créez un nouvel emploi du temps, vous pouvez saisir un nom dans **[Nom (facultatif)]** ; un exemple (S1 2026-2027) est affiché sous le champ.
 7. Sélectionnez **[Importer]**.
 
