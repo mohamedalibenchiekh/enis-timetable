@@ -133,6 +133,7 @@ describe('guide drift protection', () => {
       'Backend introuvable': 'Packaging integrity error that needs support; the missing backend path is technical and cannot be repaired by staff.',
       'Vous avez la dernière version': 'Informational success message, not an error.',
       'Arguments IPC inattendus': 'Internal IPC validation guard; malformed calls can only come from application code, not a user action.',
+      'Thème invalide': 'Internal IPC validation guard; the renderer accepts only the two visible theme options.',
       'Chemin de fichier invalide': 'Internal IPC validation guard; the file path is supplied by the application after the native save dialog.',
       'Table non gérée': 'Internal exhaustive switch check for table serialization; cannot occur from user actions.',
       'Aucune fonction de migration (upgrader) enregistrée': 'Internal developer guard when upgrading older schema versions without a registered migration function.',

@@ -1148,14 +1148,12 @@ table.grid {
     "Segoe UI",
     sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  .guide-shell {
-    --guide-bg: #161b21;
-    --guide-ink: #edf2f7;
-    --guide-muted: #b5c0cc;
-    --guide-line: #3b4652;
-    --guide-accent: #8bc4ff;
-  }
+[data-theme='dark'] .guide-shell {
+  --guide-bg: #161b21;
+  --guide-ink: #edf2f7;
+  --guide-muted: #b5c0cc;
+  --guide-line: #3b4652;
+  --guide-accent: #8bc4ff;
 }
 .guide-skip {
   position: absolute;

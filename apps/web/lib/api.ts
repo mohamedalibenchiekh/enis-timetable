@@ -290,6 +290,8 @@ export type UpdateStatus =
 declare global {
   interface Window {
     enis?: {
+      getTheme: () => Promise<'light' | 'dark' | null>;
+      setTheme: (theme: 'light' | 'dark') => Promise<void>;
       chooseFolder: () => Promise<string | null>;
       exportProgramPdf: (programId: string) => Promise<string | null>;
       showInFolder: (p: string) => Promise<void>;

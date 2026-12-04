@@ -304,8 +304,6 @@ const DIALOG_CSS = `
 .cl-dismiss-btn:hover { opacity: .88; }
 .cl-dismiss-btn:focus-visible { outline: 2px solid var(--accent, #2b6cb0); outline-offset: 2px; }
 
-@media (prefers-color-scheme: dark) {
-  .cl-backdrop { background: rgba(0,0,0,.6); }
-  .cl-entry-summary { background: var(--accent-soft, #1d3350); }
-}
+:root[data-theme='dark'] .cl-backdrop { background: rgba(0,0,0,.6); }
+:root[data-theme='dark'] .cl-entry-summary { background: var(--accent-soft, #1d3350); }
 `;
