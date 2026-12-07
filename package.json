@@ -30,7 +30,7 @@
   "devDependencies": {
     "jsdom": "^31.0.1",
     "typeorm": "^1.1.4",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "markdown-it": "^15.0.3",
     "path-scurry": "^3.0.0",
     "@napi-rs/canvas": "^1.2.1"
