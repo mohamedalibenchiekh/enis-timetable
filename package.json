@@ -28,11 +28,11 @@
     "check:release-notes": "node scripts/check-release-notes.js"
   },
   "devDependencies": {
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.2.0",
     "typeorm": "^1.1.4",
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "markdown-it": "^15.0.3",
-    "path-scurry": "^4.1.0",
+    "path-scurry": "^4.1.1",
     "@napi-rs/canvas": "^1.2.1"
   },
   "overrides": {
