@@ -31,7 +31,7 @@
     "jsdom": "^31.3.0",
     "typeorm": "^1.1.4",
     "@playwright/test": "^1.66.1",
-    "markdown-it": "^15.1.0",
+    "markdown-it": "^15.1.1",
     "path-scurry": "^4.1.4",
     "@napi-rs/canvas": "^1.2.1"
   },
