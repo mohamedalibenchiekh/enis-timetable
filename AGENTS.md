@@ -110,6 +110,24 @@ Test commands:
 - **DON'T** put business logic, file I/O, or database queries directly in NestJS or Electron controllers.
 - **DON'T** run raw `npm install` inside workspace subdirectories without understanding monorepo hoisting effects.
 
+## Workflow
+
+### Skill-first workflow (every task: feature, fix, refactor, docs, CI, infra, review)
+
+Before starting any task, do a skill check:
+
+1. List the project skills in `.agents/skills/` (read each `SKILL.md` description), plus any skills or commands your tool provides.
+2. If one or more fit, say which and why in one line, read their `SKILL.md` and, when present, their `SOURCE.md` safety record before following it, even if your tool does not load it automatically.
+3. If none fit, say "Skill check: none relevant" and continue. Don't search for skills on trivial edits (typo, rename).
+4. If the task is non-trivial and no installed skill covers it:
+   - Vet each candidate: installs (prefer 1K+), source reputation, repo stars, security audits on skills.sh. Read its `SKILL.md` and every bundled script. Never invent these numbers; write "unknown" if you cannot check.
+   - Reject skills that run shell or network commands, ask for API keys, use `@latest`, or conflict with this repo's pinning rules.
+   - Show a short list: name, source, installs, stars, audits, what it does, risks, install command. Propose installing or following it, and wait for my approval. If declined, continue the task without the new skill rather than blocking. Don't install, run or follow a new skill before approval.
+5. After approval, install it in the project only (never `-g`), on its own branch: `npx skills@1.12.2 add <owner/repo> -a codex -s <skill> --copy -y`. Check that it landed in `.agents/skills/`. Commit it with `skills-lock.json` in its own PR.
+6. Scripts bundled with already-installed, safety-reviewed skills (a `SOURCE.md` is present) may run without separate approval. Never run a script bundled with a skill that has not been safety-reviewed unless I approve it separately.
+
+Start every task reply with the skill-check line.
+
 ## Release rules
 
 - Never edit generated `latest*.yml` update metadata by hand.
