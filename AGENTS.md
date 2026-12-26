@@ -110,6 +110,25 @@ Test commands:
 - **DON'T** put business logic, file I/O, or database queries directly in NestJS or Electron controllers.
 - **DON'T** run raw `npm install` inside workspace subdirectories without understanding monorepo hoisting effects.
 
+## Workflow
+
+## Skill-first workflow (every task: feature, fix, refactor, docs, CI, infra, review)
+
+Before writing or changing any code, do a skill check:
+
+1. List the project skills in `.agents/skills/` (read each `SKILL.md` description), plus any skills or commands your tool provides.
+2. If one or more fit, say which and why in one line, read their `SKILL.md` and follow it, even if your tool does not load it automatically.
+3. If none fit, say "Skill check: none relevant" and continue. Don't search for skills on trivial edits (typo, rename).
+4. If the task is non-trivial and no installed skill covers it:
+   - Search without asking: `skills.sh`, `npx skills@1.12.2 find <query>`, then web search. If you have no web search, say so.
+   - Vet each candidate: installs (prefer 1K+), source reputation, repo stars, security audits on skills.sh. Read its `SKILL.md` and every bundled script. Never invent these numbers; write "unknown" if you cannot check.
+   - Reject skills that run shell or network commands, ask for API keys, use `@latest`, or conflict with this repo's pinning rules.
+   - Show a short list: name, source, installs, stars, audits, what it does, risks, install command. Then STOP and wait for my approval. Don't install, run or follow a new skill before that.
+5. After approval, install it in the project only (never `-g`), on its own branch: `npx skills@1.12.2 add <owner/repo> -a codex -s <skill> --copy -y`. Check that it landed in `.agents/skills/`. Commit it with `skills-lock.json` in its own PR.
+6. Never run a script bundled with a third-party skill unless I approve it separately.
+
+Start every task reply with the skill-check line.
+
 ## Release rules
 
 - Never edit generated `latest*.yml` update metadata by hand.
